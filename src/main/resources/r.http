@@ -1,0 +1,13 @@
+
+###
+GET {{host}}/api/protected/hello
+Authorization: Basic dXNlcjAwMToxMjM0NTY3OA==
+
+###
+POST {{host}}/auth/signup
+Content-Type: application/json
+
+{
+  "username": "user001",
+  "password": "12345678"
+}
