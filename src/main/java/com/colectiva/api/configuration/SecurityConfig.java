@@ -23,6 +23,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.provisioning.JdbcUserDetailsManager;
 import org.springframework.security.provisioning.UserDetailsManager;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 
 import javax.sql.DataSource;
 import java.util.Properties;
@@ -34,7 +35,8 @@ import java.util.Properties;
 public class SecurityConfig {
 
     private final UserRepository userRepository;
-
+    @Autowired
+    private JwtAuthenticationFilter jwtAuthFilter;
     @Autowired
     public SecurityConfig(UserRepository userRepository) {
         this.userRepository = userRepository;
@@ -50,7 +52,7 @@ public class SecurityConfig {
                     // Si querés bloquear todo lo demás descomentá la línea de abajo:
                     // .anyRequest().authenticated()
                     .anyRequest().permitAll() // Dejamos el resto público por ahora para que no se te rompa nada
-            );
+            ).addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class);;
 
         return http.build();
     }

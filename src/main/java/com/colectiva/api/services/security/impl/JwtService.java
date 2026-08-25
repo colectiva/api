@@ -21,4 +21,15 @@ public class JwtService {
                 .signWith(SECRET_KEY)
                 .compact();
     }
+
+
+    // Nuevo método para extraer el email del token
+    public String extractUsername(String token) {
+        return Jwts.parser()
+                .setSigningKey(SECRET_KEY)
+                .build()
+                .parseClaimsJws(token)
+                .getBody()
+                .getSubject();
+    }
 }

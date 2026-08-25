@@ -6,6 +6,7 @@ import com.colectiva.api.repositories.ItineraryRepository;
 import com.colectiva.api.services.RouteService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
@@ -17,6 +18,7 @@ public class RouteGenerationController {
     private final ItineraryRepository itineraryRepository;
 
     @PostMapping
+    @PreAuthorize("hasAuthority('Route.manage')")
     public ResponseEntity<Route> generateRoute(@RequestBody RouteGenerationRequest request) {
 
         Itinerary itinerary = itineraryRepository.findById(request.getItineraryId())
