@@ -11,7 +11,7 @@ import org.springframework.stereotype.Repository;
 @Repository
 public interface ViaRepository extends JpaRepository<Via, Long> {
 
-    @Query("SELECT v FROM Via v WHERE v.name LIKE :q AND v.active")
+    @Query("SELECT v FROM Via v WHERE v.name LIKE :q AND v.deletedAt IS NULL")
     Page<Via> search(@Param("q") String q, Pageable pageable);
 
 }

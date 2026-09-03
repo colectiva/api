@@ -1,7 +1,10 @@
 package com.colectiva.api.models;
 
+import com.colectiva.api.models.geo.maps.Via;
 import jakarta.persistence.*;
 import lombok.Data;
+import org.hibernate.annotations.NotFound;
+import org.hibernate.annotations.NotFoundAction;
 import org.hibernate.annotations.SQLDelete;
 import org.hibernate.annotations.SQLRestriction;
 import org.springframework.data.annotation.CreatedDate;
@@ -28,6 +31,11 @@ public class Dock {
 
     @Column(nullable = false)
     private Double longitude;
+
+    @ManyToOne
+    @NotFound(action = NotFoundAction.IGNORE)
+    @JoinColumn(name = "via_id", nullable = false)
+    private Via via;
 
     @CreatedDate
     @Column(name = "created_at", nullable = false, updatable = false)

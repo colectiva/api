@@ -45,13 +45,13 @@ dependencies {
     implementation 'org.springframework.boot:spring-boot-starter-data-rest'
     implementation 'org.springframework.boot:spring-boot-starter-graphql'
     implementation 'org.springframework.boot:spring-boot-starter-mail'
-    implementation 'org.springframework.boot:spring-boot-starter-neo4j'
+    // implementation 'org.springframework.boot:spring-boot-starter-neo4j'
     implementation 'org.springframework.boot:spring-boot-starter-security'
     implementation 'org.springframework.boot:spring-boot-starter-security-oauth2-client'
     implementation 'org.springframework.boot:spring-boot-starter-session-jdbc'
     implementation 'org.springframework.boot:spring-boot-starter-webmvc'
     // Source: https://mvnrepository.com/artifact/org.springframework.data/spring-data-envers
-    implementation 'org.springframework.data:spring-data-envers:4.0.2'
+    implementation 'org.springframework.data:spring-data-envers'
     // Source: https://mvnrepository.com/artifact/org.projectlombok/lombok
     implementation 'org.projectlombok:lombok:1.18.46'
     compileOnly 'org.projectlombok:lombok'

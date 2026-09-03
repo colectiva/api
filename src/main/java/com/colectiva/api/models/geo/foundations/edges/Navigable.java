@@ -15,6 +15,7 @@ public class Navigable {
     @Id @GeneratedValue
     private Long id;
     private double distance;
+    private int capacity;
     private double width;
     private double depth;
     private String via;
@@ -28,6 +29,14 @@ public class Navigable {
 
     public double getDistance() { return this.distance; }
     public void setDistance(double distance) { this.distance = distance; }
+
+    public int getCapacity() {
+        return this.capacity;
+    }
+
+    public void setCapacity(int capacity) {
+        this.capacity = capacity;
+    }
 
     public double getWidth() { return this.width; }
     public void setWidth(double width) { this.width = width; }

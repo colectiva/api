@@ -2,6 +2,7 @@ package com.colectiva.api.configuration;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.metamodel.Type;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.data.neo4j.core.mapping.Neo4jMappingContext;
 import org.springframework.data.rest.core.config.RepositoryRestConfiguration;
 import org.springframework.data.rest.webmvc.config.RepositoryRestConfigurer;
 import org.springframework.web.servlet.config.annotation.CorsRegistry;
@@ -10,9 +11,11 @@ import org.springframework.web.servlet.config.annotation.CorsRegistry;
 public class RestConfiguration implements RepositoryRestConfigurer {
 
     private final EntityManager entityManager;
+    private final Neo4jMappingContext neo4jMappingContext;
 
-    public RestConfiguration(EntityManager entityManager) {
+    public RestConfiguration(EntityManager entityManager, Neo4jMappingContext neo4jMappingContext) {
         this.entityManager = entityManager;
+        this.neo4jMappingContext = neo4jMappingContext;
     }
 
     @Override
@@ -23,13 +26,11 @@ public class RestConfiguration implements RepositoryRestConfigurer {
                 .map(Type::getJavaType)
                 .toArray(Class[]::new);
 
-        /*cors.addMapping("/api/**")
-                .allowedOrigins("*") // Cambialo por el puerto de tu frontend
-                .allowedMethods("GET", "POST", "PUT", "PATCH", "DELETE")
-                .allowedHeaders("*")
-                .allowCredentials(true); //*/
+        Class<?>[] neo4jClasses = neo4jMappingContext.getPersistentEntities().stream()
+                .map(entity -> entity.getType())
+                .toArray(Class[]::new);
 
-        // Le decimos a Spring Data REST que exponga sus IDs
         config.exposeIdsFor(classes);
+        config.exposeIdsFor(neo4jClasses);
     }
 }

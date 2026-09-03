@@ -18,10 +18,10 @@ public class RouteGenerationController {
     private final ItineraryRepository itineraryRepository;
 
     @PostMapping
-    @PreAuthorize("hasAuthority('Route.manage')")
+    @PreAuthorize("hasAuthority('Route.Manage')")
     public ResponseEntity<Route> generateRoute(@RequestBody RouteGenerationRequest request) {
 
-        Itinerary itinerary = itineraryRepository.findById(request.getItineraryId())
+        Itinerary itinerary = itineraryRepository.findWithDetailsById(request.getItineraryId())
                 .orElseThrow(() -> new IllegalArgumentException("Itinerario no encontrado"));
 
         Route route = routeService.generateFromItinerary(

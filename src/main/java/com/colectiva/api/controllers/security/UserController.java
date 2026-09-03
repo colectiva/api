@@ -27,11 +27,13 @@ public class UserController {
     }
 
     @GetMapping
+    @PreAuthorize("hasAuthority('User.Manage')")
     public ResponseEntity<Page<User>> listUsers(Pageable pageable) {
         return ResponseEntity.ok(userRepository.findAll(pageable));
     }
 
     @GetMapping("/{username}")
+    @PreAuthorize("hasAuthority('User.Manage')")
     public ResponseEntity<User> getUser(@PathVariable String username) {
         User user = userRepository.findByEmail(username)
                 .orElseThrow(() -> new RuntimeException("Usuario no encontrado"));
@@ -39,6 +41,7 @@ public class UserController {
     }
 
     @GetMapping("/{username}/roles")
+    @PreAuthorize("hasAuthority('Role.Manage')")
     public ResponseEntity<Set<Role>> getUserRoles(@PathVariable String username) {
         User user = userRepository.findByEmail(username)
                 .orElseThrow(() -> new RuntimeException("Usuario no encontrado"));
@@ -47,7 +50,7 @@ public class UserController {
 
 
     @PostMapping("/{username}/permissions")
-    //@PreAuthorize("hasAuthority('User.Manage')")
+    @PreAuthorize("hasAuthority('Role.Manage')")
     public ResponseEntity<Void> addPermission(
             @PathVariable String username,
             @RequestBody PermissionRequest req) {
@@ -57,7 +60,7 @@ public class UserController {
     }
 
     @DeleteMapping("/{username}/permissions/{permission}")
-    //@PreAuthorize("hasAuthority('User.edit')")
+    @PreAuthorize("hasAuthority('Role.Manage')")
     public ResponseEntity<Void> removePermission(
             @PathVariable String username,
             @PathVariable String permission) {
@@ -67,7 +70,7 @@ public class UserController {
     }
 
     @DeleteMapping("/{username}")
-    //@PreAuthorize("hasAuthority('User.remove')")
+    @PreAuthorize("hasAuthority('User.Manage')")
     public ResponseEntity<Void> deleteUser(@PathVariable String username) {
         userService.deleteUser(username);
         return ResponseEntity.noContent().build();

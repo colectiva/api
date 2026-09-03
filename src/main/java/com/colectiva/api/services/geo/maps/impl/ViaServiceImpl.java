@@ -10,6 +10,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 
+import java.time.LocalDateTime;
 import java.util.Optional;
 
 @Service
@@ -38,7 +39,6 @@ public class ViaServiceImpl implements ViaService {
         var via = new Via();
         via.setName(request.name);
         via.setCategory(request.category);
-        via.setActive(true);
         return viaRepository.save(via);
     }
 
@@ -50,7 +50,7 @@ public class ViaServiceImpl implements ViaService {
     @Override
     public Via edit(long id, ViaCreationRequest request) {
         var via = getById(id);
-        if(!via.isActive()) return via;
+        if(via.getDeletedAt() != null) return via;
         via.setName(request.name);
         via.setCategory(request.category);
         return viaRepository.save(via);
@@ -59,8 +59,9 @@ public class ViaServiceImpl implements ViaService {
     @Override
     public void remove(long id) {
         var via = getById(id);
-        if(via.isActive()) {
-            via.setActive(false);
+        if(via.getDeletedAt() != null) {
+            var d = LocalDateTime.now();
+            via.setDeletedAt(d);
             viaRepository.save(via);
         }
     }
@@ -68,8 +69,7 @@ public class ViaServiceImpl implements ViaService {
     @Override
     public Via restore(long id) {
         var via = getById(id);
-        if(via.isActive()) return via;
-        via.setActive(true);
+        via.setDeletedAt(null);
         return viaRepository.save(via);
     }
 
