@@ -1,0 +1,78 @@
+package com.colectiva.api.controllers.system;
+
+import com.colectiva.api.services.system.BackupService;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.core.io.Resource;
+import org.springframework.core.io.UrlResource;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
+import java.io.IOException;
+import java.net.MalformedURLException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
+
+@RestController
+@RequestMapping("/backups")
+public class BackupController {
+
+    private final BackupService backupService;
+    private final Path backupStorage = Paths.get("/var/backups/app/");
+
+    @Autowired
+    public BackupController(BackupService backupService) {
+        this.backupService = backupService;
+    }
+
+    @PostMapping("/export")
+    public ResponseEntity<Map<String, String>> triggerBackup() {
+        backupService.generateBackup();
+        return ResponseEntity.accepted().body(Map.of("message", "Exportación iniciada en segundo plano"));
+    }
+
+    @GetMapping
+    public ResponseEntity<List<BackupInfo>> listBackups() throws IOException {
+        try (Stream<Path> stream = Files.list(backupStorage)) {
+            List<BackupInfo> files = stream
+                    .filter(file -> !Files.isDirectory(file))
+                    .map(file -> {
+                        try {
+                            return new BackupInfo(
+                                    file.getFileName().toString(),
+                                    Files.size(file),
+                                    Files.getLastModifiedTime(file).toInstant()
+                            );
+                        } catch (IOException e) {
+                            throw new RuntimeException("Error leyendo atributos del archivo", e);
+                        }
+                    })
+                    .sorted(Comparator.comparing(BackupInfo::lastModified).reversed()) // Orden descendente
+                    .toList();
+
+            return ResponseEntity.ok(files);
+        }
+    }
+
+    @GetMapping("/download/{filename}")
+    public ResponseEntity<Resource> downloadBackup(@PathVariable String filename) throws MalformedURLException {
+        Path file = backupStorage.resolve(filename).normalize();
+        Resource resource = new UrlResource(file.toUri());
+
+        if (!resource.exists()) {
+            return ResponseEntity.notFound().build();
+        }
+
+        return ResponseEntity.ok()
+                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + resource.getFilename() + "\"")
+                .contentType(MediaType.APPLICATION_OCTET_STREAM)
+                .body(resource);
+    }
+}
