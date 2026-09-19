@@ -1,9 +1,14 @@
 package com.colectiva.api.controllers;
 
 import com.colectiva.api.models.Schedule;
+import com.colectiva.api.models.projections.ScheduleBasicProjection;
 import com.colectiva.api.repositories.ScheduleRepository;
 import lombok.RequiredArgsConstructor;
+import org.hibernate.Hibernate;
+import org.springframework.data.projection.ProjectionFactory;
+import org.springframework.data.projection.SpelAwareProxyProjectionFactory;
 import org.springframework.http.ResponseEntity;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.Duration;
@@ -17,9 +22,11 @@ import java.util.stream.Collectors;
 public class TripSearchController {
 
     private final ScheduleRepository scheduleRepository;
+    private final ProjectionFactory projectionFactory = new SpelAwareProxyProjectionFactory();
 
     @GetMapping
-    public ResponseEntity<List<Map<String, Schedule>>> searchTrips(
+    @Transactional(readOnly = true)
+    public ResponseEntity<List<Map<String, ScheduleBasicProjection>>> searchTrips(
             @RequestParam Long origin,
             @RequestParam Long destination,
             @RequestParam String time,
@@ -40,13 +47,13 @@ public class TripSearchController {
         Map<Long, List<Schedule>> startsByRoute = starts.stream().collect(Collectors.groupingBy(s -> s.getRoute().getId()));
         Map<Long, List<Schedule>> endsByRoute = ends.stream().collect(Collectors.groupingBy(s -> s.getRoute().getId()));
 
-        List<Map<String, Schedule>> trips = new ArrayList<>();
+        List<Map<String, ScheduleBasicProjection>> trips = new ArrayList<>();
 
         // 3. Cruzar datos y buscar el más corto
         for (Long routeId : startsByRoute.keySet()) {
             if (!endsByRoute.containsKey(routeId)) continue;
 
-            Map<String, Schedule> bestTrip = null;
+            Map<String, ScheduleBasicProjection> bestTrip = null;
             long minDuration = Long.MAX_VALUE;
 
             for (Schedule start : startsByRoute.get(routeId)) {
@@ -55,7 +62,10 @@ public class TripSearchController {
                         long duration = Duration.between(start.getTime(), end.getTime()).getSeconds();
                         if (duration < minDuration) {
                             minDuration = duration;
-                            bestTrip = Map.of("start", start, "end", end);
+                            ScheduleBasicProjection pStart = projectionFactory.createProjection(ScheduleBasicProjection.class, start);
+                            ScheduleBasicProjection pEnd = projectionFactory.createProjection(ScheduleBasicProjection.class, end);
+
+                            bestTrip = Map.of("start", pStart, "end", pEnd);
                         }
                     }
                 }

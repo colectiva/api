@@ -7,6 +7,7 @@ import org.springframework.core.io.UrlResource;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.io.IOException;
@@ -33,12 +34,14 @@ public class BackupController {
     }
 
     @PostMapping("/export")
+    @PreAuthorize("hasAuthority('Backup.Start')")
     public ResponseEntity<Map<String, String>> triggerBackup() {
         backupService.generateBackup();
         return ResponseEntity.accepted().body(Map.of("message", "Exportación iniciada en segundo plano"));
     }
 
     @GetMapping
+    @PreAuthorize("hasAuthority('Backup.Manage')")
     public ResponseEntity<List<BackupInfo>> listBackups() throws IOException {
         try (Stream<Path> stream = Files.list(backupStorage)) {
             List<BackupInfo> files = stream
@@ -62,6 +65,7 @@ public class BackupController {
     }
 
     @GetMapping("/download/{filename}")
+    @PreAuthorize("hasAuthority('Backup.Download')")
     public ResponseEntity<Resource> downloadBackup(@PathVariable String filename) throws MalformedURLException {
         Path file = backupStorage.resolve(filename).normalize();
         Resource resource = new UrlResource(file.toUri());

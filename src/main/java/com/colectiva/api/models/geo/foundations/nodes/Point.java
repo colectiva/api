@@ -7,6 +7,7 @@ import jakarta.annotation.Nullable;
 import lombok.Getter;
 import lombok.Setter;
 import org.springframework.data.neo4j.core.schema.*;
+import org.springframework.data.rest.core.config.Projection;
 
 import java.util.HashSet;
 import java.util.Set;
@@ -28,6 +29,9 @@ public class Point {
     // */
     @Relationship(type = "WALKABLE", direction = Relationship.Direction.OUTGOING)
     private Set<Walkable> walkableRoutes = new HashSet<>(); //*/
+
+    @Property("signature")
+    private String signature;
 
     public Point() {}
 

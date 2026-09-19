@@ -24,7 +24,7 @@ public class Schedule {
     private Route route;
 
     @NotFound(action = NotFoundAction.IGNORE)
-    @ManyToOne(fetch = FetchType.LAZY)
+    @ManyToOne(fetch = FetchType.EAGER)
     @JoinColumn(name = "dock_id", nullable = false)
     private Dock dock;
 
