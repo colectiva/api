@@ -1,6 +1,7 @@
 package com.colectiva.api.models;
 
 import com.colectiva.api.models.geo.maps.Via;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import jakarta.persistence.*;
 import lombok.Data;
 import org.hibernate.annotations.NotFound;
@@ -18,6 +19,7 @@ import java.time.LocalDateTime;
 @SQLRestriction("deleted_at IS NULL")
 @EntityListeners(AuditingEntityListener.class)
 @SQLDelete(sql = "UPDATE dock SET deleted_at = CURRENT_TIMESTAMP WHERE id = ?")
+@JsonIgnoreProperties({"hibernateLazyInitializer", "handler"})
 public class Dock {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

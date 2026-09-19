@@ -17,7 +17,9 @@ import org.springframework.data.rest.webmvc.ResourceNotFoundException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 @Service
@@ -30,6 +32,65 @@ public class PointServiceImpl implements PointService {
     public PointServiceImpl(PointRepository pointRepository, ViaService viaService) {
         this.pointRepository = pointRepository;
         this.viaService = viaService;
+    }
+
+    @Override
+    @Transactional("neo4jTransactionManager")
+    public List<Point> bulkLoad(NetworkLoadRequest request) {
+        String signature = request.signature();
+        if (signature != null && !signature.isBlank()) {
+            pointRepository.deleteBySignature(signature);
+        }
+        Map<Long, Point> pointCache = new HashMap<>();
+
+        // Guardar nodos, guardar en el map el nodo ya guardado, pero aosciado con el id viejo, local
+        for (NetworkLoadRequest.NodeDto nodeDto : request.nodes()) {
+            Point point = new Point();
+            point.setLatitude(nodeDto.lat());
+            point.setLongitude(nodeDto.lng());
+            point.setSignature(signature);
+            if(nodeDto.id() < 0) {
+                pointCache.put(nodeDto.id(), pointRepository.save(point));
+            } else {
+                var pp = pointRepository.findById(nodeDto.id());
+                pp.ifPresent(value -> pointCache.put(nodeDto.id(), value));
+                if(pp.isEmpty()) {
+                    pointCache.put(nodeDto.id(), pointRepository.save(point));
+                }
+            }
+        }
+
+        // Guardar cada arista referenciando el id del nodo nuevo usando los ids viejos como ref.
+        for (NetworkLoadRequest.EdgeDto edgeDto : request.edges()) {
+
+            Point origin = pointCache.computeIfAbsent(edgeDto.originId(),
+                    id -> id > 0 ? pointRepository.findById(id).orElse(null) : null);
+
+            Point target = pointCache.computeIfAbsent(edgeDto.targetId(),
+                    id -> id > 0 ? pointRepository.findById(id).orElse(null) : null);
+
+            if (origin != null && target != null) {
+                if ("navigable".equalsIgnoreCase(edgeDto.type())) {
+                    Navigable nav = new Navigable();
+                    nav.setDistance(edgeDto.distance());
+                    nav.setVia(edgeDto.via());
+                    nav.setDepth(edgeDto.depth() != null ? edgeDto.depth() : 0);
+                    nav.setCapacity(edgeDto.capacity() != null ? edgeDto.capacity() : 0);
+                    nav.setTargetNode(target);
+
+                    origin.getNavigableRoutes().add(nav);
+                } else if ("walkable".equalsIgnoreCase(edgeDto.type())) {
+                    Walkable walk = new Walkable();
+                    walk.setDistance(edgeDto.distance());
+                    walk.setVia(edgeDto.via());
+                    walk.setTarget(target);
+
+                    origin.getWalkableRoutes().add(walk);
+                }
+            }
+        }
+
+        return pointRepository.saveAll(pointCache.values());
     }
 
     @Override
@@ -51,6 +112,12 @@ public class PointServiceImpl implements PointService {
     @Override
     public List<Point> findFiltered(String via, Integer capacity) {
         return pointRepository.findFiltered(via, capacity);
+    }
+
+    @Override
+    @Transactional("neo4jTransactionManager")
+    public List<Point> findInArea(Double n, Double s, Double w, Double e) {
+        return pointRepository.findInArea(n, s, w, e);
     }
 
     @Transactional("neo4jTransactionManager")

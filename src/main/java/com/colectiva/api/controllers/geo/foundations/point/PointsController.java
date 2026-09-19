@@ -3,6 +3,7 @@ package com.colectiva.api.controllers.geo.foundations.point;
 import com.colectiva.api.models.geo.foundations.nodes.Point;
 import com.colectiva.api.models.geo.foundations.nodes.dto.*;
 import com.colectiva.api.services.geo.foundations.nodes.PointService;
+import com.colectiva.api.services.geo.foundations.nodes.impl.NetworkLoadRequest;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -27,6 +28,24 @@ public class PointsController {
         this.pointService = pointService;
     }
 
+    @GetMapping("/area")
+    @PreAuthorize("hasAnyAuthority('Map.Viewer')")
+    public ResponseEntity<List<Point>> getPointsInArea(
+            @RequestParam("n") Double n,
+            @RequestParam("s") Double s,
+            @RequestParam("w") Double w,
+            @RequestParam("e") Double e) {
+
+        return ResponseEntity.ok(pointService.findInArea(n, s, w, e));
+    }
+
+    @PostMapping("/bulk-load")
+    @PreAuthorize("hasAnyAuthority('Map.Consolidate')")
+    public ResponseEntity<List<Point>> bulkLoadNodesAndEdges(@RequestBody NetworkLoadRequest request) {
+        ;
+        return ResponseEntity.ok(pointService.bulkLoad(request));
+    }
+
     public URI locate(Point point) {
         return ServletUriComponentsBuilder
                 .fromCurrentRequest()
@@ -43,6 +62,7 @@ public class PointsController {
     } //*/
 
     @PostMapping("/i/{id}/navigable-routes")
+    @PreAuthorize("hasAnyAuthority('Map.Editor')")
     public ResponseEntity<Point> addNavigableRoute(
             @PathVariable Long id,
             @RequestBody NavigableRouteRequest request) {
@@ -60,6 +80,7 @@ public class PointsController {
     }
 
     @PostMapping("/i/{id}/walkable-routes")
+    @PreAuthorize("hasAnyAuthority('Map.Editor')")
     public ResponseEntity<Point> addWalkableRoute(
             @PathVariable Long id,
             @RequestBody WalkableRouteRequest request) {
@@ -75,6 +96,7 @@ public class PointsController {
     }
 
     @PostMapping("/i/{id}/navigable-routes/new-target")
+    @PreAuthorize("hasAnyAuthority('Map.Editor')")
     public ResponseEntity<RouteCreationResult> addNavigableRouteWithNewPoint(
             @PathVariable Long id,
             @RequestBody NewPointNavigableRequest request) {
@@ -83,6 +105,7 @@ public class PointsController {
     }
 
     @PostMapping("/i/{id}/walkable-routes/new-target")
+    @PreAuthorize("hasAnyAuthority('Map.Editor')")
     public ResponseEntity<RouteCreationResult> addWalkableRouteWithNewPoint(
             @PathVariable Long id,
             @RequestBody NewPointWalkableRequest request) {
@@ -91,6 +114,7 @@ public class PointsController {
     }
 
     @GetMapping("/filter")
+    @PreAuthorize("hasAnyAuthority('Map.Viewer')")
     public ResponseEntity<List<Point>> getFilteredPoints(
             @RequestParam(required = false) String via,
             @RequestParam(required = false) Integer capacity) {
@@ -99,6 +123,7 @@ public class PointsController {
     }
 
     @GetMapping("/all")
+    @PreAuthorize("hasAnyAuthority('Map.Viewer')")
     public ResponseEntity<List<Point>> list() {
         return ResponseEntity.ok(pointService.list());
     } /*

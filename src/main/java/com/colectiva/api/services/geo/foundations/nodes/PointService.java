@@ -5,6 +5,7 @@ import com.colectiva.api.models.geo.foundations.nodes.dto.NewPointNavigableReque
 import com.colectiva.api.models.geo.foundations.nodes.dto.NewPointWalkableRequest;
 import com.colectiva.api.models.geo.foundations.nodes.dto.PointCreationRequest;
 import com.colectiva.api.models.geo.foundations.nodes.dto.RouteCreationResult;
+import com.colectiva.api.services.geo.foundations.nodes.impl.NetworkLoadRequest;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.transaction.annotation.Transactional;
@@ -30,6 +31,12 @@ public interface PointService {
 
     @Transactional("neo4jTransactionManager")
     RouteCreationResult addWalkableRouteWithNewPoint(Long originId, NewPointWalkableRequest req);
+
+    @Transactional("neo4jTransactionManager")
+    List<Point> bulkLoad(NetworkLoadRequest request);
+
+    @Transactional("neo4jTransactionManager")
+    List<Point> findInArea(Double n, Double s, Double w, Double e);
 
     Page<Point> find(double latitude, double longitude, Pageable pageable);
     Optional<Point> findById(Long id);
