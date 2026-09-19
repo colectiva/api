@@ -14,6 +14,7 @@ import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 
 import java.time.LocalDateTime;
 
+
 @Data
 @Entity
 @SQLRestriction("deleted_at IS NULL")
@@ -49,5 +50,9 @@ public class Dock {
 
     @Column(name = "deleted_at")
     private LocalDateTime deletedAt;
+
+    @Column(nullable = true)
+    @Enumerated(EnumType.STRING)
+    private DockType type;
 
 }

@@ -2,6 +2,7 @@ package com.colectiva.api.models.projections;
 
 import com.colectiva.api.models.Company;
 import com.colectiva.api.models.Dock;
+import com.colectiva.api.models.DockType;
 import com.colectiva.api.models.Route;
 import com.colectiva.api.models.geo.maps.Via;
 import org.springframework.data.rest.core.config.Projection;
@@ -19,5 +20,6 @@ public interface DockProjection {
     LocalDateTime getCreatedAt();
     LocalDateTime getUpdatedAt();
     LocalDateTime getDeletedAt();
+    DockType getType();
 
 }
