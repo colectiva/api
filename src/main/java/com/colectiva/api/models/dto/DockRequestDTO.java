@@ -8,5 +8,5 @@ public class DockRequestDTO {
     private Double latitude;
     private Double longitude;
     private Long viaId;
-    private DockType type; 
+    private DockType type;
 }
