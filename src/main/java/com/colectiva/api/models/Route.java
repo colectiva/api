@@ -32,22 +32,26 @@ public class Route {
     @Column(nullable = false)
     private String description;
 
-    @Column(nullable = false)
-    private String availability;
-
     @NotFound(action = NotFoundAction.IGNORE)
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "itinerary_id", nullable = false)
     private Itinerary itinerary;
 
+    @Column(nullable = false)
+    private Boolean original;
+
     @JsonIgnore
     @OneToMany(mappedBy = "route", cascade = CascadeType.ALL)
     private List<Schedule> schedules;
 
+    @JsonIgnore
+    @OneToMany(mappedBy = "route", cascade = CascadeType.ALL, orphanRemoval = true)
+    private List<RouteCondition> conditions;
+
     @NotFound(action = NotFoundAction.IGNORE)
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "company_id", nullable = false)
-    private Company company;
+    @JoinColumn(name = "branch_id", nullable = false)
+    private Branch branch;
 
     @CreatedDate
     @Column(name = "created_at", nullable = false, updatable = false)

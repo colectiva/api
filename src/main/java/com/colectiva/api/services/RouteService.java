@@ -1,6 +1,7 @@
 package com.colectiva.api.services;
 
 import com.colectiva.api.models.*;
+import com.colectiva.api.repositories.BranchRepository;
 import com.colectiva.api.repositories.CompanyRepository;
 import com.colectiva.api.repositories.RouteRepository;
 import com.colectiva.api.repositories.ScheduleRepository;
@@ -16,20 +17,21 @@ public class RouteService {
     private final RouteRepository routeRepository;
     private final ScheduleRepository scheduleRepository;
     private final CompanyRepository companyRepository;
+    private final BranchRepository branchRepository;
 
     @Transactional
-    public Route generateFromItinerary(Itinerary itinerary, LocalTime startTime, String name, String description, String availability, Long companyId) {
+    public Route generateFromItinerary(Itinerary itinerary, LocalTime startTime, String name, String description, Long branchId, boolean original) {
 
         // Crear ruta
-        Company company = companyRepository.findById(companyId)
-                .orElseThrow(() -> new IllegalArgumentException("Company no encontrada"));
+        Branch branch = branchRepository.findById(branchId)
+                .orElseThrow(() -> new IllegalArgumentException("Ramal no encontrado"));
 
         Route route = new Route();
         route.setName(name);
         route.setDescription(description);
-        route.setAvailability(availability);
-        route.setCompany(company);
+        route.setBranch(branch);
         route.setItinerary(itinerary);
+        route.setOriginal(original);
         route = routeRepository.save(route);
 
         // Horario 00:00 muelle de inicio

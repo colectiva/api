@@ -8,19 +8,27 @@ import org.springframework.data.repository.query.Param;
 import org.springframework.data.rest.core.annotation.RepositoryRestResource;
 import org.springframework.data.rest.core.annotation.RestResource;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.sql.Timestamp;
 import java.util.List;
+import java.util.Optional;
 
 @RepositoryRestResource(path="tides")
 public interface TideRepository extends JpaRepository<Tide, String> {
 
+    @RestResource(path = "atTime")
+    Optional<Tide> findFirstByStationIdAndStartBetweenOrderByStartDescForecastAsc(
+            @Param("stationId") Long stationId,
+            @Param("start") Timestamp start, // dateTime - 3 horas
+            @Param("end") Timestamp end      // dateTime
+    );
 
     @RestResource(path = "lastData")
     TideSimpleProjection findFirstByStationIdAndForecastFalseOrderByStartDesc(@Param("stationId") Long stationId);
 
     @RestResource(path = "topData")
-    List<Tide> findTop7ByStationIdAndForecastFalseOrderByStartDesc(@Param("stationId") Long stationId);
+    List<Tide> findTop14ByStationIdAndForecastFalseOrderByStartDesc(@Param("stationId") Long stationId);
 
     // GET /tides/search/todayForecast?stationId=52&start=2026-09-19T00:00:00.000&end=2026-09-20T23:59:59.000
     @RestResource(path = "todayForecast")
@@ -45,6 +53,10 @@ public interface TideRepository extends JpaRepository<Tide, String> {
     @Override
     @RestResource(exported = false)
     void delete(Tide entity);
+
+    @Transactional
+    @RestResource(exported = false)
+    void deleteByStationIdAndForecastTrueAndStartBetween(Long stationId, Timestamp start, Timestamp end);
 
     @Override
     @RestResource(exported = false)

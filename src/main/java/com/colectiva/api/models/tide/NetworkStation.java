@@ -1,5 +1,6 @@
 package com.colectiva.api.models.tide;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import jakarta.persistence.*;
 import lombok.Data;
 
@@ -25,6 +26,9 @@ public class NetworkStation {
     private Double evacuationLevel;
     @Column(nullable = true)
     private Double lowTideLevel;
+    @Column(nullable = false, name= "calid" )
+    private int calId;
+    @JsonIgnoreProperties({"station"})
     @OneToOne(mappedBy = "station", fetch = FetchType.LAZY)
     private StationsToSync stationsToSync;
     public boolean isSync() {

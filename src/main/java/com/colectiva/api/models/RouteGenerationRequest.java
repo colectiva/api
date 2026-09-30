@@ -11,6 +11,6 @@ public class RouteGenerationRequest {
     private LocalTime startTime; // Spring formatea "HH:mm:ss" a LocalTime automáticamente
     private String name;
     private String description;
-    private String availability;
-    private Long companyId;
+    private Long branchId;
+    private boolean original;
 }

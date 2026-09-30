@@ -121,15 +121,22 @@ public class TideService {
 
     @Scheduled(cron = "0 0 1 * * *")
     public void fetchForecastTide() {
-        String today = LocalDate.now().toString();
-        String dayAfterTomorrow = LocalDate.now().plusDays(2).toString();
         List<StationsToSync> activeSyncs = stationsToSyncRepository.findBySyncTrue();
+        LocalDate todayDate = LocalDate.now();
+        LocalDate dayAfterTomorrowDate = todayDate.plusDays(7);
+
+        String today = todayDate.toString();
+        String dayAfterTomorrow = dayAfterTomorrowDate.toString();
+
+        // Rango completo de timestamps para cubrir desde las 00:00 del primer día hasta las 23:59:59 del último
+        Timestamp rangeStart = Timestamp.valueOf(todayDate.atStartOfDay());
+        Timestamp rangeEnd = Timestamp.valueOf(dayAfterTomorrowDate.atTime(23, 59, 59));
 
         for (StationsToSync syncRecord : activeSyncs) {
             NetworkStation station = syncRecord.getStation();
             try {
-                String url = String.format("https://alerta.ina.gob.ar/pub/datos/datosProno&timeStart=%s&timeEnd=%s&calId=432&all=false&siteCode=%d&varId=2&format=json",
-                        today, dayAfterTomorrow, station.getId());
+                String url = String.format("https://alerta.ina.gob.ar/pub/datos/datosProno&timeStart=%s&timeEnd=%s&calId=%d&all=false&siteCode=%d&varId=2&format=json",
+                        today, dayAfterTomorrow, station.getCalId(), station.getId());
                 System.out.println(url);
 
                 InaTideResponse response = restClient.get().uri(url).retrieve().body(InaTideResponse.class);
@@ -144,6 +151,9 @@ public class TideService {
                             .values().stream()
                             .map(dto -> mapToEntity(dto, true, station))
                             .toList();
+                    tideRepository.deleteByStationIdAndForecastTrueAndStartBetween(
+                            station.getId(), rangeStart, rangeEnd
+                    );
 
                     tideRepository.saveAll(tides);
                 }
@@ -170,10 +180,10 @@ public class TideService {
 
     @EventListener(ApplicationReadyEvent.class)
     public void runOnStartup() {
-        fetchAndSaveNetworkSourceData();
-        fetchAndSaveStationsData();
+        /* fetchAndSaveNetworkSourceData();
+        fetchAndSaveStationsData(); // */
         fetchObservedTide();
-        fetchForecastTide();
+        fetchForecastTide(); //*/
     }
 
 }
