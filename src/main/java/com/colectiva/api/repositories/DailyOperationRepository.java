@@ -9,6 +9,9 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.rest.core.annotation.RepositoryRestResource;
 import org.springframework.security.access.prepost.PreAuthorize;
 
+import java.time.LocalDate;
+import java.util.Optional;
+
 @RepositoryRestResource(
         collectionResourceRel = "dailyOperations",
         path = "dailyOperations",
@@ -16,6 +19,8 @@ import org.springframework.security.access.prepost.PreAuthorize;
 )
 public interface DailyOperationRepository extends JpaRepository<DailyOperation, Long> {
 
+
+    Optional<DailyOperation> findByBranchIdAndOperationDate(Long branchId, LocalDate operationDate);
 
     @Override
     @PreAuthorize("hasAuthority('Departure.Manage')")

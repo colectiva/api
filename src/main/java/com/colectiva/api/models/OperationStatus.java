@@ -1,5 +1,5 @@
 package com.colectiva.api.models;
 
 public enum OperationStatus {
-    CONFIRMED, CANCELLED
+    CONFIRMED, DELAYED, CANCELLED
 }

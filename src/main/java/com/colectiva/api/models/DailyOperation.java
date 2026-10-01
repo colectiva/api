@@ -18,9 +18,6 @@ public class DailyOperation {
     @Column(nullable = false)
     private LocalDate operationDate;
 
-    @Column(nullable = false)
-    private LocalTime scheduledTime;
-
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "branch_id", nullable = false)
     private Branch branch;
@@ -32,6 +29,6 @@ public class DailyOperation {
     @Enumerated(EnumType.STRING)
     private OperationStatus forcedStatus;
 
-    private String manualMessage; // Ej: "Cancelado por niebla", "Lancha rota" TODO: Se pueden usar predets
+    private String manualMessage; // Ej: "Cancelado por niebla", "Lancha rota" TODO: Se pueden usar predets en el frontend
 }
 

@@ -1,13 +1,16 @@
 package com.colectiva.api.services;
 
 import com.colectiva.api.models.Branch;
+import com.colectiva.api.models.DailyOperation;
 import com.colectiva.api.models.Route;
 import com.colectiva.api.models.RouteCondition;
 import com.colectiva.api.models.dto.BranchExpectedRouteDto;
 import com.colectiva.api.models.projections.BranchFullProjection;
+import com.colectiva.api.models.projections.DailyOperationBasicProjection;
 import com.colectiva.api.models.projections.RouteNoBranchProjection;
 import com.colectiva.api.models.tide.Tide;
 import com.colectiva.api.repositories.BranchRepository;
+import com.colectiva.api.repositories.DailyOperationRepository;
 import com.colectiva.api.repositories.tide.TideRepository;
 import org.hibernate.Hibernate;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -29,7 +32,8 @@ public class BranchService {
 
     @Autowired
     private BranchRepository branchRepository;
-
+    @Autowired
+    private DailyOperationRepository dailyOperationRepository;
     @Autowired
     private TideRepository tideRepository;
 
@@ -56,33 +60,28 @@ public class BranchService {
         System.out.println("DAY: " + day);
         System.out.println("BRANCHES ENCONTRADOS: " + branches.size());
         for (Branch branch : branches) {
-            System.out.println(
-                    "Branch: " + branch.getId() +
-                            " - " + branch.getName() +
-                            " - " + branch.getDepartureTime()
-            );
+
             var e = evaluateExpectedRoute(branch, targetDate);
-            System.out.println(
-                    "ExpectedRoute: branch#" + e.getBranch().getId() +
-                            " - route#" + e.getExpectedRoute().getId() +
-                            " - status: " + e.getStatus()
-            );
+
             result.add(e);
         }
 
         return result;
     }
 
-    private BranchExpectedRouteDto evaluateExpectedRoute(Branch branch, LocalDate targetDate) {
+    public BranchExpectedRouteDto evaluateExpectedRoute(Branch branch, LocalDate targetDate) {
         BranchFullProjection branchProjection = projectionFactory.createProjection(BranchFullProjection.class, branch);
 
+        Optional<DailyOperation> dailyOp = dailyOperationRepository.findByBranchIdAndOperationDate(branch.getId(), targetDate);
+        DailyOperationBasicProjection operationProjection = dailyOp
+                .map(op -> projectionFactory.createProjection(DailyOperationBasicProjection.class, op))
+                .orElse(null);
 
         List<Route> routes = branch.getRoutes();
         if (routes == null || routes.isEmpty()) {
-            return new BranchExpectedRouteDto(branchProjection, null, RouteStatus.UNKNOWN);
+            return new BranchExpectedRouteDto(branchProjection, null, operationProjection,RouteStatus.UNKNOWN);
         }
 
-        // 1. Identificar la ruta original de fallback
         Route originalRoute = routes.stream()
                 .filter(r -> Boolean.TRUE.equals(r.getOriginal()))
                 .findFirst()
@@ -109,7 +108,7 @@ public class BranchService {
                     .findFirst()
                     .orElse(okRoutes.getFirst());
             var routeProjection = projectionFactory.createProjection(RouteNoBranchProjection.class, bestOk.route);
-            return new BranchExpectedRouteDto(branchProjection, routeProjection, RouteStatus.OK);
+            return new BranchExpectedRouteDto(branchProjection, routeProjection, operationProjection, RouteStatus.OK);
         }
 
         // 4. No hay rutas OK. Filtramos las UNKNOWN para buscar la que más se acerque
@@ -127,11 +126,11 @@ public class BranchService {
                     closest = eval;
                 }
             }
-            return new BranchExpectedRouteDto(branchProjection, projectionFactory.createProjection(RouteNoBranchProjection.class, closest.route), closest.status);
+            return new BranchExpectedRouteDto(branchProjection, projectionFactory.createProjection(RouteNoBranchProjection.class, closest.route), operationProjection, closest.status);
         }
 
         // 5. Si todas fallaron por falta de datos, prevalece la original como UNKNOWN
-        return new BranchExpectedRouteDto(branchProjection, projectionFactory.createProjection(RouteNoBranchProjection.class, originalRoute), RouteStatus.UNKNOWN);
+        return new BranchExpectedRouteDto(branchProjection, projectionFactory.createProjection(RouteNoBranchProjection.class, originalRoute), operationProjection, RouteStatus.UNKNOWN);
     }
 
     private RouteEvaluation evaluateRoute(Route route, Timestamp departureTimestamp) {
