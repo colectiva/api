@@ -24,3 +24,4 @@ public interface NetworkStationFullProjection {
     TideSimpleProjection getLastTide();
 }
 
+

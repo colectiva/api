@@ -29,8 +29,8 @@ public class RouteGenerationController {
                 request.getStartTime(),
                 request.getName(),
                 request.getDescription(),
-                request.getAvailability(),
-                request.getCompanyId()
+                request.getBranchId(),
+                request.isOriginal()
         );
 
         return ResponseEntity.ok(route);
