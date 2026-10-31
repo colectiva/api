@@ -32,7 +32,7 @@ public class DockService {
         dock.setLatitude(dto.getLatitude());
         dock.setLongitude(dto.getLongitude());
         dock.setVia(via);
-
+        dock.setType(dto.getType());
         return dockRepository.save(dock);
     }
 }
