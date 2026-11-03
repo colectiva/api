@@ -1,6 +1,7 @@
 package com.colectiva.api.models.geo.foundations.nodes;
 
 import com.colectiva.api.models.geo.foundations.edges.Navigable;
+import com.colectiva.api.models.geo.foundations.edges.Serviceable;
 import com.colectiva.api.models.geo.foundations.edges.Walkable;
 import org.springframework.data.rest.core.config.Projection;
 
@@ -14,4 +15,5 @@ public interface PointProjection {
     String getSignature();
     Set<Navigable> getNavigableRoutes(); // Esto fuerza a que devuelva la lista
     Set<Walkable> getWalkableRoutes();
+    Set<Serviceable> getServiceableRoutes();
 }

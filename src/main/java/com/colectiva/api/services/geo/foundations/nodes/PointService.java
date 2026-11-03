@@ -29,8 +29,16 @@ public interface PointService {
     @Transactional("neo4jTransactionManager")
     Point addWalkableRoute(Long originId, Long targetId, double distance, String via);
 
+
+
+    @Transactional("neo4jTransactionManager")
+    Point addServiceableRoute(Long originId, Long targetId, double distance, String via, String route, int sequence);
+
     @Transactional("neo4jTransactionManager")
     RouteCreationResult addWalkableRouteWithNewPoint(Long originId, NewPointWalkableRequest req);
+
+    @Transactional("neo4jTransactionManager")
+    List<Point> bulkLoadOfRoute(String routeId);
 
     @Transactional("neo4jTransactionManager")
     List<Point> bulkLoad(NetworkLoadRequest request);

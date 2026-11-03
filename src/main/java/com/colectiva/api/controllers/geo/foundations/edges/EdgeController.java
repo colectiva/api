@@ -38,4 +38,25 @@ public class EdgeController {
         return ResponseEntity.noContent().build();
     }
 
+    @DeleteMapping("/n/{id}")
+    @PreAuthorize("hasAnyAuthority('Map.Editor')")
+    public ResponseEntity<Void> deleteNavigable(@PathVariable Long id) {
+        pointRepository.deleteNavigable(id);
+        return ResponseEntity.noContent().build();
+    }
+
+    @DeleteMapping("/w/{id}")
+    @PreAuthorize("hasAnyAuthority('Map.Editor')")
+    public ResponseEntity<Void> deleteWalkable(@PathVariable Long id) {
+        pointRepository.deleteWalkable(id);
+        return ResponseEntity.noContent().build();
+    }
+
+    @DeleteMapping("/s/{id}")
+    @PreAuthorize("hasAnyAuthority('Map.Editor')")
+    public ResponseEntity<Void> deleteServiceable(@PathVariable Long id) {
+        pointRepository.deleteServiceable(id);
+        return ResponseEntity.noContent().build();
+    }
+
 }

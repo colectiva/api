@@ -42,7 +42,7 @@ public class PointsController {
     @PostMapping("/bulk-load")
     @PreAuthorize("hasAnyAuthority('Map.Consolidate')")
     public ResponseEntity<List<Point>> bulkLoadNodesAndEdges(@RequestBody NetworkLoadRequest request) {
-        ;
+
         return ResponseEntity.ok(pointService.bulkLoad(request));
     }
 
@@ -95,6 +95,24 @@ public class PointsController {
         return ResponseEntity.ok(updatedPoint);
     }
 
+    @PostMapping("/i/{id}/serviceable-routes")
+    @PreAuthorize("hasAnyAuthority('Map.Editor')")
+    public ResponseEntity<Point> addServiceableRoute(
+            @PathVariable Long id,
+            @RequestBody ServiceableRouteRequest request) {
+
+        Point updatedPoint = pointService.addServiceableRoute(
+                id,
+                request.targetId(),
+                request.distance(),
+                request.via(),
+                request.route(),
+                request.sequence()
+        );
+
+        return ResponseEntity.ok(updatedPoint);
+    }
+
     @PostMapping("/i/{id}/navigable-routes/new-target")
     @PreAuthorize("hasAnyAuthority('Map.Editor')")
     public ResponseEntity<RouteCreationResult> addNavigableRouteWithNewPoint(
@@ -120,6 +138,12 @@ public class PointsController {
             @RequestParam(required = false) Integer capacity) {
 
         return ResponseEntity.ok(pointService.findFiltered(via, capacity));
+    }
+
+    @GetMapping("/routes/{routeId}/serviceable")
+    @PreAuthorize("hasAnyAuthority('Map.Viewer')")
+    public ResponseEntity<List<Point>> getPointsByRoute(@PathVariable String routeId) {
+        return ResponseEntity.ok(pointService.bulkLoadOfRoute(routeId));
     }
 
     @GetMapping("/all")

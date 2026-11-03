@@ -47,7 +47,7 @@ public class Navigable {
     public String getVia() { return this.via; }
     public void setVia(String via) { this.via = via; }
 
-    @JsonIgnoreProperties({"navigableRoutes", "walkableRoutes"}) //, "publicTransportRoutes"})
+    @JsonIgnoreProperties({"navigableRoutes", "walkableRoutes", "serviceableRoutes"}) //, "publicTransportRoutes"})
     public Point getTargetNode() { return this.targetNode; }
     public void setTargetNode(Point node) { this.targetNode = node; }
 

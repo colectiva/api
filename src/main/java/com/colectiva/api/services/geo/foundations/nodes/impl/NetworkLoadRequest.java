@@ -10,5 +10,6 @@ public record NetworkLoadRequest(
         List<EdgeDto> edges
 ) {
     public record NodeDto(Long id, Double lat, Double lng) {}
-    public record EdgeDto(Long id, Long originId, Long targetId, String type, String via, Double distance, Double depth, Integer capacity) {}
+    public record EdgeDto(Long id, Long originId, Long targetId, String type, String via, Double distance, Double depth, Integer capacity,
+                          String route, int sequence) {}
 }

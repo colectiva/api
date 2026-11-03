@@ -1,6 +1,7 @@
 package com.colectiva.api.models.geo.foundations.nodes;
 
 import com.colectiva.api.models.geo.foundations.edges.Navigable;
+import com.colectiva.api.models.geo.foundations.edges.Serviceable;
 import com.colectiva.api.models.geo.foundations.edges.Walkable;
 import com.colectiva.api.models.geo.foundations.values.LocationRef;
 import jakarta.annotation.Nullable;
@@ -29,6 +30,9 @@ public class Point {
     // */
     @Relationship(type = "WALKABLE", direction = Relationship.Direction.OUTGOING)
     private Set<Walkable> walkableRoutes = new HashSet<>(); //*/
+
+    @Relationship(type = "SERVICEABLE", direction = Relationship.Direction.OUTGOING)
+    private Set<Serviceable> serviceableRoutes = new HashSet<>();
 
     @Property("signature")
     private String signature;

@@ -28,7 +28,7 @@ public class Walkable {
     public String getVia() { return this.via; }
     public void setVia(String id) { this.via = id; }
 
-    @JsonIgnoreProperties({"navigableRoutes", "walkableRoutes"})
+    @JsonIgnoreProperties({"navigableRoutes", "walkableRoutes", "serviceableRoutes"})
     public Point getTarget() { return this.target; }
     public void setTarget(Point target) { this.target = target; }
 
