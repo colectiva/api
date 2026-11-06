@@ -71,10 +71,11 @@ class PointServiceImplTest {
                 "tnet",
                 "network",
                 SIGNATURE,
+                null,
                 List.of(),
                 List.of(
-                        new NetworkLoadRequest.EdgeDto(55L, 101L, 202L, "walkable", "old-via", 12.0, null, null, null, 0),
-                        new NetworkLoadRequest.EdgeDto(null, 101L, 202L, "walkable", "missing-id", 12.0, null, null, null, 0)
+                        new NetworkLoadRequest.EdgeDto(55L, 101L, 202L, "walkable", "old-via", 12.0, null, null, 0),
+                        new NetworkLoadRequest.EdgeDto(null, 101L, 202L, "walkable", "missing-id", 12.0, null, null, 0)
                 )
         );
 
@@ -111,9 +112,10 @@ class PointServiceImplTest {
                 "tnet",
                 "network",
                 SIGNATURE,
+                route,
                 nodes,
                 List.of(new NetworkLoadRequest.EdgeDto(
-                        -10L, requestedOriginId, requestedTargetId, type, via, 12.5, 3.25, 7, route, 4
+                        -10L, requestedOriginId, requestedTargetId, type, via, 12.5, 3.25, 7, 4
                 ))
         );
 
@@ -169,10 +171,11 @@ class PointServiceImplTest {
                 "tnet",
                 "network",
                 SIGNATURE,
+                "route-1",
                 List.of(),
                 List.of(
-                        new NetworkLoadRequest.EdgeDto(-10L, 101L, 202L, "serviceable", null, 12.0, null, null, "route-1", 3),
-                        new NetworkLoadRequest.EdgeDto(-11L, 202L, 303L, "serviceable", null, 12.0, null, null, "route-1", 3)
+                        new NetworkLoadRequest.EdgeDto(-10L, 101L, 202L, "serviceable", null, 12.0, null, null, 3),
+                        new NetworkLoadRequest.EdgeDto(-11L, 202L, 303L, "serviceable", null, 12.0, null, null, 3)
                 )
         );
 
@@ -185,7 +188,7 @@ class PointServiceImplTest {
     }
 
     @Test
-    void bulkLoadAllowsSameSequenceForDifferentRoutes() {
+    void bulkLoadAppliesRootRouteIdToAllServiceableEdges() {
         PointRepository pointRepository = mock(PointRepository.class);
         when(pointRepository.findPointsByIdsWithoutRelationships(anyList())).thenReturn(List.of());
         PointServiceImpl service = new PointServiceImpl(pointRepository, mock(ViaService.class));
@@ -193,19 +196,20 @@ class PointServiceImplTest {
                 "tnet",
                 "network",
                 SIGNATURE,
+                "9",
                 List.of(),
                 List.of(
-                        new NetworkLoadRequest.EdgeDto(-10L, 101L, 202L, "serviceable", null, 12.0, null, null, "9", 1001),
-                        new NetworkLoadRequest.EdgeDto(-11L, 202L, 303L, "serviceable", null, 12.0, null, null, "10", 1001)
+                        new NetworkLoadRequest.EdgeDto(-10L, 101L, 202L, "serviceable", null, 12.0, null, null, 1001),
+                        new NetworkLoadRequest.EdgeDto(-11L, 202L, 303L, "serviceable", null, 13.0, null, null, 1002)
                 )
         );
 
         service.bulkLoad(request);
 
         verify(pointRepository).hasServiceableSequence("9", 1001);
-        verify(pointRepository).hasServiceableSequence("10", 1001);
+        verify(pointRepository).hasServiceableSequence("9", 1002);
         verify(pointRepository).createServiceable(101L, 202L, 12.0, null, "9", 1001);
-        verify(pointRepository).createServiceable(202L, 303L, 12.0, null, "10", 1001);
+        verify(pointRepository).createServiceable(202L, 303L, 13.0, null, "9", 1002);
     }
 
     private void assertSavedPointCoordinates(List<Point> savedPoints, EndpointCase endpoints) {

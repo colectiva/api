@@ -67,7 +67,7 @@ public class PointServiceImpl implements PointService {
         }
         validateServiceableSequences(request.edges().stream()
                 .filter(this::isNewEdge)
-                .toList());
+                .toList(), request.routeId());
 
         // Mapea el ID del request (negativo o positivo) al ID real en Neo4j
         Map<Long, Long> idMap = new HashMap<>();
@@ -138,7 +138,7 @@ public class PointServiceImpl implements PointService {
                     realOriginId, realTargetId,
                     edgeDto.distance() != null ? edgeDto.distance() : 0.0,
                     edgeDto.via(),
-                    edgeDto.route(),
+                    request.routeId(),
                     edgeDto.sequence()
             );
         }
@@ -167,7 +167,7 @@ public class PointServiceImpl implements PointService {
         if (signature != null && !signature.isBlank()) {
             pointRepository.deleteBySignature(signature);
         }
-        validateServiceableSequences(request.edges());
+        validateServiceableSequences(request.edges(), request.routeId());
 
         // Mapea el ID del request (sea negativo temporal o positivo real) al ID real en Neo4j
         Map<Long, Long> idMap = new HashMap<>();
@@ -211,7 +211,7 @@ public class PointServiceImpl implements PointService {
                             realOriginId, realTargetId,
                             edgeDto.distance() != null ? edgeDto.distance() : 0.0,
                             edgeDto.via(),
-                            edgeDto.route(),
+                            request.routeId(),
                             edgeDto.sequence()
                     );
                 }
@@ -229,7 +229,7 @@ public class PointServiceImpl implements PointService {
         if (signature != null && !signature.isBlank()) {
             pointRepository.deleteBySignature(signature);
         }
-        validateServiceableSequences(request.edges());
+        validateServiceableSequences(request.edges(), request.routeId());
         Map<Long, Point> pointCache = new HashMap<>();
 
         // 1. Guardar o recuperar todos los nodos primero
@@ -276,7 +276,7 @@ public class PointServiceImpl implements PointService {
                             origin.getId(), target.getId(),
                             edgeDto.distance() != null ? edgeDto.distance() : 0.0,
                             edgeDto.via(),
-                            edgeDto.route(),
+                            request.routeId(),
                             edgeDto.sequence()
                     );
                 }
@@ -293,7 +293,7 @@ public class PointServiceImpl implements PointService {
         if (signature != null && !signature.isBlank()) {
             pointRepository.deleteBySignature(signature);
         }
-        validateServiceableSequences(request.edges());
+        validateServiceableSequences(request.edges(), request.routeId());
         Map<Long, Point> pointCache = new HashMap<>();
 
         // 1. Guardar o recuperar todos los nodos primero
@@ -340,7 +340,7 @@ public class PointServiceImpl implements PointService {
                             origin.getId(), target.getId(),
                             edgeDto.distance() != null ? edgeDto.distance() : 0.0,
                             edgeDto.via(),
-                            edgeDto.route(),
+                            request.routeId(),
                             edgeDto.sequence()
                     );
                 }
@@ -357,7 +357,7 @@ public class PointServiceImpl implements PointService {
         if (signature != null && !signature.isBlank()) {
             pointRepository.deleteBySignature(signature);
         }
-        validateServiceableSequences(request.edges());
+        validateServiceableSequences(request.edges(), request.routeId());
         Map<Long, Point> pointCache = new HashMap<>();
 
         // Guardar nodos, guardar en el map el nodo ya guardado, pero aosciado con el id viejo, local
@@ -407,7 +407,7 @@ public class PointServiceImpl implements PointService {
                     Serviceable s = new Serviceable();
                     s.setDistance(edgeDto.distance() != null ? edgeDto.distance() : 0.0);
                     s.setVia(edgeDto.via());
-                    s.setRoute(edgeDto.route());
+                    s.setRoute(request.routeId());
                     s.setSequence(edgeDto.sequence());
                     s.setTargetNode(target);
 
@@ -482,18 +482,18 @@ public class PointServiceImpl implements PointService {
         return pointRepository.save(origin);
     }
 
-    private void validateServiceableSequences(List<NetworkLoadRequest.EdgeDto> edges) {
+    private void validateServiceableSequences(List<NetworkLoadRequest.EdgeDto> edges, String route) {
         Set<RouteSequence> sequences = new HashSet<>();
         for (NetworkLoadRequest.EdgeDto edge : edges) {
             if (!"serviceable".equalsIgnoreCase(edge.type())) {
                 continue;
             }
 
-            RouteSequence routeSequence = new RouteSequence(edge.route(), edge.sequence());
+            RouteSequence routeSequence = new RouteSequence(route, edge.sequence());
             if (!sequences.add(routeSequence)) {
-                throw duplicateServiceableSequence(edge.route(), edge.sequence());
+                throw duplicateServiceableSequence(route, edge.sequence());
             }
-            validateServiceableSequence(edge.route(), edge.sequence());
+            validateServiceableSequence(route, edge.sequence());
         }
     }
 
