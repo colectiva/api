@@ -7,6 +7,7 @@ import com.colectiva.api.models.projections.ScheduleProjection;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
+import org.springframework.data.rest.core.annotation.RestResource;
 import org.springframework.data.rest.core.annotation.RepositoryRestResource;
 import org.springframework.security.access.prepost.PreAuthorize;
 
@@ -45,5 +46,15 @@ public interface ScheduleRepository extends JpaRepository<Schedule, Long> {
     // Añadir JOIN FETCH a s.route y s.dock
     @Query("SELECT s FROM Schedule s JOIN FETCH s.route r JOIN FETCH s.dock d WHERE r.id IN :routeIds AND d.id = :destId")
     List<Schedule> findEnds(@Param("routeIds") List routeIds, @Param("destId") Long destId);
+
+    @Query("""
+            SELECT s FROM Schedule s
+            JOIN FETCH s.route r
+            JOIN FETCH r.branch b
+            JOIN FETCH s.dock d
+            WHERE s.time >= :time AND b.availability LIKE %:weekday%
+            """)
+    @RestResource(exported = false)
+    List<Schedule> findForTripPlanning(@Param("time") LocalTime time, @Param("weekday") String weekday);
 
 }
