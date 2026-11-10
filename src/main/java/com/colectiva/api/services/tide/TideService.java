@@ -41,7 +41,7 @@ public class TideService {
         this.stationsToSyncRepository = stationsToSyncRepository;
     }
 
-    @Scheduled(cron = "0 0 0 * * MON")
+    // @Scheduled(cron = "0 0 0 * * MON")
     public void fetchAndSaveNetworkSourceData() {
         String url = "https://alerta.ina.gob.ar/pub/datos/redes&format=json";
 
@@ -62,7 +62,7 @@ public class TideService {
         }
     }
 
-    @Scheduled(cron = "0 0 1 * * MON")
+    // @Scheduled(cron = "0 0 1 * * MON")
     public void fetchAndSaveStationsData() {
         String url = "https://alerta.ina.gob.ar/pub/datos/estaciones&type=H&format=json";
 

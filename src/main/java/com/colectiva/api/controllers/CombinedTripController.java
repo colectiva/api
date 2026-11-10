@@ -29,7 +29,7 @@ public class CombinedTripController {
             @RequestParam(defaultValue = "10") int minTransferMinutes,
             @RequestParam(defaultValue = "2") int maxTransfers,
             @RequestParam(defaultValue = "20") int limit) {
-        return combinedTripService.findTrips(
-                origin, destination, time, date, minTransferMinutes, maxTransfers, limit);
+        return combinedTripService.filterRedundantTrips(combinedTripService.findTrips(
+                origin, destination, time, date, minTransferMinutes, maxTransfers, limit));
     }
 }

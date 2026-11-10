@@ -46,7 +46,7 @@ public class CombinedTripService {
         if (origin == null || destination == null || origin.equals(destination) || time == null || date == null) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Two different docks, a date and a time are required");
         }
-        if (minTransferMinutes < 0 || minTransferMinutes > 180 || maxTransfers < 0 || maxTransfers > 2
+        if (minTransferMinutes < 0 || minTransferMinutes > 180 || maxTransfers < 0 || maxTransfers > 3
                 || limit < 1 || limit > 100) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid trip search limits");
         }
@@ -132,7 +132,12 @@ public class CombinedTripService {
                             || !isTransferDock(end.getDock().getType()))) {
                         continue;
                     }
-                    
+                    boolean routeReachesDestination = byRoute.get(start.getRoute().getId()).stream()
+                            .anyMatch(s -> s.getDock().getId().equals(destination) && s.getTime().isAfter(start.getTime()));
+
+                    if (!isDestination && routeReachesDestination) {
+                        continue;
+                    }
                     List<Leg> legs = new ArrayList<>(path.legs());
                     legs.add(new Leg(start, end));
                     Set<Long> docks = new HashSet<>(path.docks());
@@ -158,6 +163,42 @@ public class CombinedTripService {
             }
         }
         return 0;
+    }
+
+    public List<CombinedTripDto> filterRedundantTrips(List<CombinedTripDto> trips) {
+        List<CombinedTripDto> filtered = new ArrayList<>();
+
+        for (CombinedTripDto trip : trips) {
+            boolean isRedundant = false;
+
+            for (CombinedTripDto other : trips) {
+                if (trip.equals(other)) continue;
+
+                if (hasSameRoutes(trip, other)) {
+                    if (!other.departureTime().isBefore(trip.departureTime())
+                            && !other.arrivalTime().isAfter(trip.arrivalTime())
+                            && other.durationMinutes() < trip.durationMinutes()) {
+                        isRedundant = true;
+                        break;
+                    }
+                }
+            }
+
+            if (!isRedundant) {
+                filtered.add(trip);
+            }
+        }
+        return filtered;
+    }
+
+    private boolean hasSameRoutes(CombinedTripDto t1, CombinedTripDto t2) {
+        if (t1.legs().size() != t2.legs().size()) return false;
+        for (int i = 0; i < t1.legs().size(); i++) {
+            if (!t1.legs().get(i).route().id().equals(t2.legs().get(i).route().id())) {
+                return false;
+            }
+        }
+        return true;
     }
 
     private boolean isSelectedRoute(Schedule schedule, BranchExpectedRouteDto evaluation) {

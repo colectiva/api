@@ -24,7 +24,7 @@ public class DockRouteController {
     }
 
     @PostMapping("/{routeId}/geometry")
-    @PreAuthorize("hasAnyAuthority('Map.Viewer')")
+    @PreAuthorize("permitAll()")
     public ResponseEntity<DockRouteResponse> getRouteGeometry(
             @PathVariable String routeId,
             @RequestBody DockRouteRequest request) {

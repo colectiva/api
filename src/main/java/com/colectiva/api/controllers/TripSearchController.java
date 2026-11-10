@@ -1,19 +1,17 @@
 package com.colectiva.api.controllers;
 
 import com.colectiva.api.models.Branch;
+import com.colectiva.api.models.Company;
+import com.colectiva.api.models.Dock;
 import com.colectiva.api.models.Route;
 import com.colectiva.api.models.Schedule;
 import com.colectiva.api.models.dto.BranchExpectedRouteDto;
-import com.colectiva.api.models.dto.TripDto;
-import com.colectiva.api.models.projections.BranchProjection;
-import com.colectiva.api.models.projections.ScheduleBasicProjection;
+import com.colectiva.api.models.dto.CombinedTripDto;
+import com.colectiva.api.models.projections.DailyOperationBasicProjection;
 import com.colectiva.api.repositories.ScheduleRepository;
 import com.colectiva.api.services.BranchService;
 import lombok.RequiredArgsConstructor;
-import org.springframework.data.projection.ProjectionFactory;
-import org.springframework.data.projection.SpelAwareProxyProjectionFactory;
 import org.springframework.format.annotation.DateTimeFormat;
-import org.springframework.http.ResponseEntity;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 
@@ -29,29 +27,35 @@ import java.util.stream.Collectors;
 public class TripSearchController {
 
     private final ScheduleRepository scheduleRepository;
-    private final BranchService branchService; // Inyectamos el servicio
-    private final ProjectionFactory projectionFactory = new SpelAwareProxyProjectionFactory();
+    private final BranchService branchService;
 
     @GetMapping
     @Transactional(readOnly = true)
-    public ResponseEntity<List<TripDto>> findTrips(
+    public List<CombinedTripDto> findTrips(
             @RequestParam Long origin,
             @RequestParam Long destination,
             @RequestParam String time,
-            @RequestParam String weekday,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) { // Requerimos fecha exacta
 
         LocalTime parsedTime = LocalTime.parse(time);
-
+        String weekday = switch (date.getDayOfWeek()) {
+            case MONDAY -> "L";
+            case TUESDAY -> "M";
+            case WEDNESDAY -> "X";
+            case THURSDAY -> "J";
+            case FRIDAY -> "V";
+            case SATURDAY -> "S";
+            case SUNDAY -> "D";
+        };
         // 1. Obtener todos los cruces posibles (tu lógica original, sin proyectar aún)
         List<TripCandidate> rawTrips = getRawTrips(origin, destination, parsedTime, weekday);
-        if (rawTrips.isEmpty()) return ResponseEntity.ok(Collections.emptyList());
+        if (rawTrips.isEmpty()) return Collections.emptyList();
 
         // 2. Agrupar los viajes candidatos por ID de Branch
         Map<Long, List<TripCandidate>> tripsByBranch = rawTrips.stream()
                 .collect(Collectors.groupingBy(t -> t.start().getRoute().getBranch().getId()));
 
-        List<TripDto> finalTrips = new ArrayList<>();
+        List<CombinedTripDto> finalTrips = new ArrayList<>();
 
         // 3. Evaluar cada ramal y filtrar
         for (List<TripCandidate> branchTrips : tripsByBranch.values()) {
@@ -68,62 +72,68 @@ public class TripSearchController {
 
             if (validTrip.isPresent()) {
                 TripCandidate trip = validTrip.get();
-                ScheduleBasicProjection pStart = projectionFactory.createProjection(ScheduleBasicProjection.class, trip.start());
-                ScheduleBasicProjection pEnd = projectionFactory.createProjection(ScheduleBasicProjection.class, trip.end());
-
-                // --- NUEVA LÓGICA: Buscar el original si ganó una alternativa ---
-                TripDto.OriginalSchedule originalSchedule = null;
-
-                Long originalRouteId = branch.getRoutes().stream()
-                        .filter(r -> Boolean.TRUE.equals(r.getOriginal()))
-                        .map(Route::getId)
-                        .findFirst()
-                        .orElse(null);
-
-                // Si la ruta que ganó NO es la original, buscamos los horarios de la original
-                if (originalRouteId != null && !originalRouteId.equals(expectedRouteId)) {
-                    branchTrips.stream()
-                            .filter(t -> t.start().getRoute().getId().equals(originalRouteId))
-                            .findFirst()
-                            .ifPresent(origTrip -> {
-                                ScheduleBasicProjection pOrigStart = projectionFactory.createProjection(ScheduleBasicProjection.class, origTrip.start());
-                                ScheduleBasicProjection pOrigEnd = projectionFactory.createProjection(ScheduleBasicProjection.class, origTrip.end());
-                                // Necesitás usar un array de tamaño 1 o variables finales para usar dentro del ifPresent,
-                                // o directamente sacarlo del ifPresent para asignar a la variable exterior. Lo hacemos así:
-                            });
-                }
-
-                // Forma correcta para asignar fuera del lambda:
-                if (originalRouteId != null && !originalRouteId.equals(expectedRouteId)) {
-                    Optional<TripCandidate> origTripOpt = branchTrips.stream()
-                            .filter(t -> t.start().getRoute().getId().equals(originalRouteId))
-                            .findFirst();
-
-                    if (origTripOpt.isPresent()) {
-                        ScheduleBasicProjection pOrigStart = projectionFactory.createProjection(ScheduleBasicProjection.class, origTripOpt.get().start());
-                        ScheduleBasicProjection pOrigEnd = projectionFactory.createProjection(ScheduleBasicProjection.class, origTripOpt.get().end());
-                        originalSchedule = new TripDto.OriginalSchedule(pOrigStart, pOrigEnd);
-                    }
-                }
-
-                var bp = projectionFactory.createProjection(BranchProjection.class, branch);
-
-                finalTrips.add(new TripDto(
-                        pStart,
-                        pEnd,
-                        expectedRouteDto.getExpectedRoute(),
-                        expectedRouteDto.getStatus(),
-                        expectedRouteDto.getOperation(),
-                        originalSchedule,
-                        bp
-                ));
+                finalTrips.add(toCombinedTrip(trip, branch, expectedRouteDto));
             }
         }
 
         // Ordenar por hora de salida final
-        finalTrips.sort(Comparator.comparing(t -> t.getStart().getTime()));
+        finalTrips.sort(Comparator.comparing(CombinedTripDto::departureTime));
 
-        return ResponseEntity.ok(finalTrips);
+        return finalTrips;
+    }
+
+    private CombinedTripDto toCombinedTrip(
+            TripCandidate trip, Branch branch, BranchExpectedRouteDto evaluation) {
+        Schedule start = trip.start();
+        Schedule end = trip.end();
+        Route route = start.getRoute();
+        Company company = branch.getCompany();
+        CombinedTripDto.CompanyInfo companyInfo = company == null
+                ? null
+                : new CombinedTripDto.CompanyInfo(company.getId(), company.getName());
+        DailyOperationBasicProjection operation = evaluation.getOperation();
+        CombinedTripDto.OperationInfo operationInfo = operation == null
+                ? null
+                : new CombinedTripDto.OperationInfo(
+                        operation.getId(),
+                        operation.getOperationDate(),
+                        operation.getForcedRoute(),
+                        operation.getForcedStatus(),
+                        operation.getManualMessage());
+
+        CombinedTripDto.Leg leg = new CombinedTripDto.Leg(
+                toStop(start),
+                toStop(end),
+                new CombinedTripDto.RouteInfo(route.getId(), route.getName(), route.getDescription()),
+                new CombinedTripDto.BranchInfo(
+                        branch.getId(),
+                        branch.getName(),
+                        branch.getDepartureTime(),
+                        branch.getAvailability(),
+                        companyInfo),
+                evaluation.getStatus(),
+                operationInfo);
+
+        return new CombinedTripDto(
+                start.getTime(),
+                end.getTime(),
+                Duration.between(start.getTime(), end.getTime()).toMinutes(),
+                0,
+                false,
+                List.of(leg));
+    }
+
+    private CombinedTripDto.Stop toStop(Schedule schedule) {
+        Dock dock = schedule.getDock();
+        return new CombinedTripDto.Stop(
+                schedule.getId(),
+                new CombinedTripDto.DockInfo(
+                        dock.getId(),
+                        dock.getName(),
+                        dock.getType(),
+                        dock.getLatitude(),
+                        dock.getLongitude()),
+                schedule.getTime());
     }
 
     // Aislamos tu lógica original de cruce en un método privado devolviendo las Entidades (para poder leer el branch)
