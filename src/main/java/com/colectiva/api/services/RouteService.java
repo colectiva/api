@@ -9,6 +9,8 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalTime;
+import java.util.ArrayList;
+import java.util.List;
 
 @Service
 @RequiredArgsConstructor
@@ -21,39 +23,64 @@ public class RouteService {
 
     @Transactional
     public Route generateFromItinerary(Itinerary itinerary, LocalTime startTime, String name, String description, Long branchId, boolean original) {
-
-        // Crear ruta
         Branch branch = branchRepository.findById(branchId)
                 .orElseThrow(() -> new IllegalArgumentException("Ramal no encontrado"));
 
         Route route = new Route();
+        updateRouteFields(route, itinerary, name, description, branch, original);
+        route = routeRepository.save(route);
+
+        synchronizeSchedules(route, itinerary, startTime);
+        return route;
+    }
+
+    @Transactional
+    public Route updateFromItinerary(Long routeId, Itinerary itinerary, LocalTime startTime, String name, String description, Long branchId, boolean original) {
+        Route route = routeRepository.findById(routeId)
+                .orElseThrow(() -> new IllegalArgumentException("Recorrido no encontrado"));
+        Branch branch = branchRepository.findById(branchId)
+                .orElseThrow(() -> new IllegalArgumentException("Ramal no encontrado"));
+
+        updateRouteFields(route, itinerary, name, description, branch, original);
+        route = routeRepository.save(route);
+        synchronizeSchedules(route, itinerary, startTime);
+        return route;
+    }
+
+    private void updateRouteFields(Route route, Itinerary itinerary, String name, String description, Branch branch, boolean original) {
         route.setName(name);
         route.setDescription(description);
         route.setBranch(branch);
         route.setItinerary(itinerary);
         route.setOriginal(original);
-        route = routeRepository.save(route);
+    }
 
-        // Horario 00:00 muelle de inicio
-        Schedule startSchedule = new Schedule();
-        startSchedule.setRoute(route);
-        startSchedule.setDock(itinerary.getDock());
-        startSchedule.setTime(startTime);
-        scheduleRepository.save(startSchedule);
-
-        LocalTime currentTime = startTime;
-
-        // Crear resto de horarios
+    private void synchronizeSchedules(Route route, Itinerary itinerary, LocalTime startTime) {
+        List<GeneratedSchedule> generatedSchedules = new ArrayList<>();
+        generatedSchedules.add(new GeneratedSchedule(itinerary.getDock(), startTime));
         for (Stopover stopover : itinerary.getStopovers()) {
             LocalTime stopTime = startTime.plusSeconds(stopover.getDistance());
-
-            Schedule stopSchedule = new Schedule();
-            stopSchedule.setRoute(route);
-            stopSchedule.setDock(stopover.getDock());
-            stopSchedule.setTime(stopTime);
-            scheduleRepository.save(stopSchedule);
+            generatedSchedules.add(new GeneratedSchedule(stopover.getDock(), stopTime));
         }
 
-        return route;
+        List<Schedule> existingSchedules = scheduleRepository.findByRouteIdOrderByIdAsc(route.getId());
+        for (int i = 0; i < generatedSchedules.size(); i++) {
+            GeneratedSchedule generated = generatedSchedules.get(i);
+            Schedule schedule = i < existingSchedules.size()
+                    ? existingSchedules.get(i)
+                    : new Schedule();
+            schedule.setRoute(route);
+            schedule.setDock(generated.dock());
+            schedule.setTime(generated.time());
+            if (i >= existingSchedules.size()) {
+                scheduleRepository.save(schedule);
+            }
+        }
+
+        if (existingSchedules.size() > generatedSchedules.size()) {
+            scheduleRepository.deleteAll(existingSchedules.subList(generatedSchedules.size(), existingSchedules.size()));
+        }
     }
+
+    private record GeneratedSchedule(Dock dock, LocalTime time) {}
 }

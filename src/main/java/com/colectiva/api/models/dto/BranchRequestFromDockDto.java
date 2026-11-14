@@ -7,6 +7,6 @@ public record BranchRequestFromDockDto (
         String availability,
         Long company,
         Long departureDock,
-        LocalTime departureTime
+        LocalTime departureTime,
+        Long id
 ) {}
-

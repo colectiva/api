@@ -33,6 +33,8 @@ public interface ScheduleRepository extends JpaRepository<Schedule, Long> {
     // Expone el filtro en: /api/schedules/search/findByRouteId?routeId=1
     List<Schedule> findByRouteId(@Param("routeId") Long routeId);
 
+    List<Schedule> findByRouteIdOrderByIdAsc(Long routeId);
+
 
     @Query("SELECT s FROM Schedule s JOIN s.route r WHERE s.dock.id = :originId AND s.time >= :time AND r.branch.availability LIKE %:weekday%")
     List<Schedule> findStartsOld(@Param("originId") Long originId, @Param("time") LocalTime time, @Param("weekday") String weekday);

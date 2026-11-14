@@ -40,33 +40,29 @@ public class BranchController {
     @PostMapping
     @PreAuthorize("hasAuthority('Branch.Manage')")
     public ResponseEntity<Branch> createFromDock(@RequestBody BranchRequestFromDockDto dto) {
+        return ResponseEntity.ok(saveBranch(dto.id(), dto));
+    }
+
+    private Branch saveBranch(Long id, BranchRequestFromDockDto dto) {
+        var branch = id == null
+                ? new Branch()
+                : branchRepository.findById(id)
+                        .orElseThrow(() -> new ResourceNotFoundException("Ramal no encontrado."));
         var dock = dockRepository.findById(dto.departureDock())
                 .orElseThrow(() -> new ResourceNotFoundException("Muelle no encontrado."));
         var company = companyRepository.findById(dto.company())
                 .orElseThrow(() -> new ResourceNotFoundException("Empresa no encontrada."));
-        var branch = new Branch();
         branch.setAvailability(dto.availability());
         branch.setCompany(company);
         branch.setDepartureDock(dock);
         branch.setName(dto.name());
         branch.setDepartureTime(dto.departureTime());
-        return ResponseEntity.ok(branchRepository.save(branch));
+        return branchRepository.save(branch);
     }
 
     @PutMapping("/i/{id}")
     public ResponseEntity<Branch> edit(@PathVariable long id, @RequestBody BranchRequestFromDockDto dto) {
-        var branch = branchRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Ramal no encontrado."));
-        var dock = dockRepository.findById(dto.departureDock())
-                .orElseThrow(() -> new ResourceNotFoundException("Muelle no encontrado."));
-        var company = companyRepository.findById(dto.company())
-                .orElseThrow(() -> new ResourceNotFoundException("Empresa no encontrada."));
-        branch.setAvailability(dto.availability());
-        branch.setCompany(company);
-        branch.setDepartureDock(dock);
-        branch.setName(dto.name());
-        branch.setDepartureTime(dto.departureTime());
-        return ResponseEntity.ok(branchRepository.save(branch));
+        return ResponseEntity.ok(saveBranch(id, dto));
     }
 
     @Autowired

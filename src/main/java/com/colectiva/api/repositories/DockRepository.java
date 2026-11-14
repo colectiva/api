@@ -27,8 +27,69 @@ public interface DockRepository extends JpaRepository<Dock, Long> {
     void deleteById(Long id);
 
     // /api/docks/search/findNearby?lat=X&lng=Y&page=0&size=5
-    @Query(value = "SELECT * FROM dock WHERE (:q IS NULL OR dock.name LIKE CONCAT('%', :q, '%')) AND deleted_at IS NULL ORDER BY (6371 * acos(cos(radians(:lat)) * cos(radians(latitude)) * cos(radians(longitude) - radians(:lng)) + sin(radians(:lat)) * sin(radians(latitude))))",
-            countQuery = "SELECT count(*) FROM dock WHERE (:q IS NULL OR dock.name LIKE CONCAT('%', :q, '%')) AND deleted_at IS NULL",
+    @Query(value = """
+            SELECT dock.*
+            FROM dock
+            LEFT JOIN vias v ON v.id = dock.via_id AND v.deleted_at IS NULL
+            WHERE dock.deleted_at IS NULL
+              AND (
+                    :q IS NULL
+                    OR BTRIM(:q) = ''
+                    OR NOT EXISTS (
+                        SELECT 1
+                        FROM regexp_split_to_table(LOWER(BTRIM(:q)), '\\s+') AS search_terms(term)
+                        WHERE search_terms.term <> ''
+                          AND LOWER(dock.name) NOT LIKE '%' || search_terms.term || '%'
+                          AND LOWER(COALESCE(v.name, '')) NOT LIKE '%' || search_terms.term || '%'
+                          AND NOT (
+                              (
+                                  search_terms.term IN ('rio', 'río', 'river')
+                                  AND v.category = 'RIVER'
+                              )
+                              OR (
+                                  search_terms.term = 'canal'
+                                  AND v.category = 'CANAL'
+                              )
+                              OR (
+                                  search_terms.term = 'arroyo'
+                                  AND v.category = 'STREAM'
+                              )
+                          )
+                    )
+              )
+            ORDER BY (6371 * acos(cos(radians(:lat)) * cos(radians(latitude)) * cos(radians(longitude) - radians(:lng)) + sin(radians(:lat)) * sin(radians(latitude))))
+            """,
+            countQuery = """
+                    SELECT count(*)
+                    FROM dock
+                    LEFT JOIN vias v ON v.id = dock.via_id AND v.deleted_at IS NULL
+                    WHERE dock.deleted_at IS NULL
+                      AND (
+                            :q IS NULL
+                            OR BTRIM(:q) = ''
+                            OR NOT EXISTS (
+                                SELECT 1
+                                FROM regexp_split_to_table(LOWER(BTRIM(:q)), '\\s+') AS search_terms(term)
+                                WHERE search_terms.term <> ''
+                                  AND LOWER(dock.name) NOT LIKE '%' || search_terms.term || '%'
+                                  AND LOWER(COALESCE(v.name, '')) NOT LIKE '%' || search_terms.term || '%'
+                                  AND NOT (
+                                      (
+                                          search_terms.term IN ('rio', 'río', 'river')
+                                          AND v.category = 'RIVER'
+                                      )
+                                      OR (
+                                          search_terms.term = 'canal'
+                                          AND v.category = 'CANAL'
+                                      )
+                                      OR (
+                                          search_terms.term = 'arroyo'
+                                          AND v.category = 'STREAM'
+                                      )
+                                  )
+                            )
+                      )
+                    """,
             nativeQuery = true)
     Page<Dock> findNearby(@Param("q") String q, @Param("lat") Double lat, @Param("lng") Double lng, Pageable pageable);
 
