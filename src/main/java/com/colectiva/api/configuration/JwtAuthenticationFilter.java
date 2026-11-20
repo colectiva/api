@@ -3,6 +3,7 @@ package com.colectiva.api.configuration;
 import com.colectiva.api.models.security.User;
 import com.colectiva.api.repositories.security.UserRepository;
 import com.colectiva.api.services.security.impl.JwtService;
+import io.jsonwebtoken.JwtException;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -33,24 +34,25 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         if (authHeader != null && authHeader.startsWith("Bearer ")) {
             String jwt = authHeader.substring(7);
 
+            String username;
             try {
-                String username = jwtService.extractUsername(jwt);
+                username = jwtService.extractUsername(jwt);
+            } catch (JwtException | IllegalArgumentException e) {
+                response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+                response.setContentType("application/json");
+                response.getWriter().write("{\"error\":\"Invalid or expired token\"}");
+                return;
+            }
 
-                if (username != null && SecurityContextHolder.getContext().getAuthentication() == null) {
+            if (username != null && SecurityContextHolder.getContext().getAuthentication() == null) {
+                User user = userRepository.findByEmail(username).orElse(null);
 
-                    // Buscamos el usuario directamente en la BD
-                    User user = userRepository.findByEmail(username).orElse(null);
+                if (user != null) {
+                    UsernamePasswordAuthenticationToken authToken = new UsernamePasswordAuthenticationToken(
+                            user, null, user.getAuthorities());
 
-                    if (user != null) {
-                        UsernamePasswordAuthenticationToken authToken = new UsernamePasswordAuthenticationToken(
-                                user, null, user.getAuthorities());
-
-                        SecurityContextHolder.getContext().setAuthentication(authToken);
-                    }
+                    SecurityContextHolder.getContext().setAuthentication(authToken);
                 }
-            } catch (Exception e) {
-                throw e;
-                // Token inválido o expirado
             }
         }
         chain.doFilter(request, response); //*/

@@ -330,12 +330,39 @@ class CombinedTripServiceTest {
         assertEquals(HttpStatus.BAD_REQUEST, assertThrows(ResponseStatusException.class,
                 () -> search(1, 2, -1, 2, 20)).getStatusCode());
         assertEquals(HttpStatus.BAD_REQUEST, assertThrows(ResponseStatusException.class,
-                () -> search(1, 2, 10, 3, 20)).getStatusCode());
+                () -> search(1, 2, 10, 4, 20)).getStatusCode());
         assertEquals(HttpStatus.BAD_REQUEST, assertThrows(ResponseStatusException.class,
                 () -> search(1, 2, 10, 2, 101)).getStatusCode());
         when(docks.existsById(2L)).thenReturn(false);
         assertEquals(HttpStatus.NOT_FOUND, assertThrows(ResponseStatusException.class,
                 () -> search(1, 2, 10, 2, 20)).getStatusCode());
+    }
+
+    @Test
+    void acceptsThreeTransfersAndEnforcesSearchBoundaries() {
+        Dock a = dock(1, DockType.PUBLIC);
+        Dock b = dock(2, DockType.PUBLIC);
+        Dock c = dock(3, DockType.PUBLIC);
+        Dock d = dock(4, DockType.PUBLIC);
+        Dock e = dock(5, DockType.PUBLIC);
+        route(1, a, "08:00", b, "08:10");
+        route(2, b, "08:10", c, "08:20");
+        route(3, c, "08:20", d, "08:30");
+        route(4, d, "08:30", e, "08:40");
+
+        assertTrue(search(1, 5, 0, 2, 100).isEmpty());
+        assertEquals(3, search(1, 5, 0, 3, 100).getFirst().transfers());
+        assertTrue(search(1, 5, 180, 3, 1).isEmpty());
+        for (int minutes : new int[]{-1, 181}) {
+            assertEquals(HttpStatus.BAD_REQUEST, assertThrows(ResponseStatusException.class,
+                    () -> search(1, 5, minutes, 3, 1)).getStatusCode());
+        }
+        for (int limit : new int[]{0, 101}) {
+            assertEquals(HttpStatus.BAD_REQUEST, assertThrows(ResponseStatusException.class,
+                    () -> search(1, 5, 0, 3, limit)).getStatusCode());
+        }
+        assertThrows(ResponseStatusException.class, () -> search(1, 5, 0, -1, 1));
+        assertThrows(ResponseStatusException.class, () -> search(1, 5, 0, 4, 1));
     }
 
     private List<CombinedTripDto> search(long origin, long destination, int minutes, int transfers, int limit) {

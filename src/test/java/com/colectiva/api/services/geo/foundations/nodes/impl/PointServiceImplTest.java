@@ -212,6 +212,34 @@ class PointServiceImplTest {
         verify(pointRepository).createServiceable(202L, 303L, 13.0, null, "9", 1002);
     }
 
+    @Test
+    void bulkLoadRejectsServiceableSequenceAlreadyInRepository() {
+        PointRepository repository = mock(PointRepository.class);
+        when(repository.hasServiceableSequence("route-1", 3)).thenReturn(true);
+        PointServiceImpl service = new PointServiceImpl(repository, mock(ViaService.class));
+        NetworkLoadRequest request = new NetworkLoadRequest(
+                "tnet", "network", null, "route-1", List.of(),
+                List.of(new NetworkLoadRequest.EdgeDto(-10L, 101L, 202L,
+                        "serviceable", null, 12.0, null, null, 3)));
+
+        assertThrows(IllegalArgumentException.class, () -> service.bulkLoad(request));
+        verify(repository, never()).createServiceable(any(), any(), any(), any(), any(), org.mockito.ArgumentMatchers.anyInt());
+        verify(repository, never()).deleteBySignatureExceptIds(any(), anyList());
+    }
+
+    @Test
+    void bulkLoadRejectsMissingTemporaryServiceableEndpoint() {
+        PointRepository repository = mock(PointRepository.class);
+        PointServiceImpl service = new PointServiceImpl(repository, mock(ViaService.class));
+        NetworkLoadRequest request = new NetworkLoadRequest(
+                "tnet", "network", null, "route-1", List.of(),
+                List.of(new NetworkLoadRequest.EdgeDto(-10L, -1L, 202L,
+                        "serviceable", null, 12.0, null, null, 3)));
+
+        assertThrows(IllegalArgumentException.class, () -> service.bulkLoad(request));
+        verify(repository, never()).createServiceable(any(), any(), any(), any(), any(), org.mockito.ArgumentMatchers.anyInt());
+    }
+
     private void assertSavedPointCoordinates(List<Point> savedPoints, EndpointCase endpoints) {
         int nextIndex = 0;
         if (endpoints.originNew()) {

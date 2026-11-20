@@ -5,6 +5,9 @@ import com.colectiva.api.models.OperationStatus;
 import com.colectiva.api.models.dto.CombinedTripDto;
 import com.colectiva.api.models.dto.RouteStatus;
 import com.colectiva.api.services.CombinedTripService;
+import com.colectiva.api.services.BranchService;
+import com.colectiva.api.repositories.DockRepository;
+import com.colectiva.api.repositories.ScheduleRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
@@ -18,6 +21,25 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 class CombinedTripControllerTest {
+    @Test
+    void httpValidatesLimitsUsingRealService() throws Exception {
+        DockRepository docks = mock(DockRepository.class);
+        when(docks.existsById(anyLong())).thenReturn(true);
+        CombinedTripService service = new CombinedTripService(
+                mock(ScheduleRepository.class), docks, mock(BranchService.class));
+        MockMvc mvc = MockMvcBuilders.standaloneSetup(new CombinedTripController(service)).build();
+        for (String transfers : List.of("-1", "4", "not-a-number")) {
+            mvc.perform(get("/api/combined-trips").param("origin", "1").param("destination", "2")
+                            .param("date", "2026-11-06").param("time", "08:00")
+                            .param("maxTransfers", transfers))
+                    .andExpect(status().isBadRequest());
+        }
+        mvc.perform(get("/api/combined-trips").param("origin", "1").param("destination", "2")
+                        .param("date", "2026-11-06").param("time", "08:00")
+                        .param("maxTransfers", "3").param("minTransferMinutes", "180").param("limit", "100"))
+                .andExpect(status().isOk()).andExpect(content().json("[]"));
+    }
+
     @Test
     void parsesParametersAndUsesDefaults() throws Exception {
         CombinedTripService service = mock(CombinedTripService.class);
@@ -68,6 +90,7 @@ class CombinedTripControllerTest {
         CombinedTripDto.Leg leg = new CombinedTripDto.Leg(stop, stop, route, branch, RouteStatus.OK, operation);
         CombinedTripDto trip = new CombinedTripDto(time, time, 0, 0, false, List.of(leg));
         when(service.findTrips(1L, 2L, time, date, 5, 1, 3)).thenReturn(List.of(trip));
+        when(service.filterRedundantTrips(List.of(trip))).thenReturn(List.of(trip));
         MockMvc mvc = MockMvcBuilders.standaloneSetup(new CombinedTripController(service)).build();
 
         mvc.perform(get("/api/combined-trips")

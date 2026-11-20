@@ -7,8 +7,10 @@ import com.colectiva.api.models.dto.CopyStopoversRequest;
 import com.colectiva.api.repositories.StopoverRepository;
 import jakarta.persistence.EntityManager;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 import java.util.stream.Collectors;
@@ -37,10 +39,14 @@ public class StopoverService {
         }
 
         List<Stopover> newStopovers = sourceStopovers.stream().map(original -> {
+            long distance = (long) original.getDistance() + request.getDistanceOffset();
+            if (distance < 0 || distance > Integer.MAX_VALUE) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid stopover distance");
+            }
             Stopover copy = new Stopover();
             copy.setItinerary(targetItinerary);
             copy.setDock(original.getDock());
-            copy.setDistance(original.getDistance() + request.getDistanceOffset());
+            copy.setDistance((int) distance);
             return copy;
         }).collect(Collectors.toList());
 

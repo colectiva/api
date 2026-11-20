@@ -1,0 +1,292 @@
+package com.colectiva.api.integration;
+
+import com.colectiva.api.models.geo.foundations.nodes.Point;
+import com.colectiva.api.models.Dock;
+import com.colectiva.api.models.geo.maps.Via;
+import com.colectiva.api.models.geo.maps.ViaCategory;
+import com.colectiva.api.models.tide.NetworkStation;
+import com.colectiva.api.models.tide.Tide;
+import com.colectiva.api.repositories.DockRepository;
+import com.colectiva.api.repositories.geo.foundations.nodes.PointRepository;
+import com.colectiva.api.repositories.security.UserRepository;
+import com.colectiva.api.repositories.tide.TideRepository;
+import com.colectiva.api.services.geo.foundations.nodes.PointService;
+import com.colectiva.api.services.geo.foundations.nodes.impl.NetworkLoadRequest;
+import com.colectiva.api.services.tide.TideService;
+import jakarta.persistence.EntityManager;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+import org.neo4j.driver.AuthTokens;
+import org.neo4j.driver.Driver;
+import org.neo4j.driver.GraphDatabase;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Import;
+import org.springframework.context.annotation.Primary;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.datasource.DriverManagerDataSource;
+import org.springframework.http.MediaType;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
+import org.springframework.web.context.WebApplicationContext;
+import org.testcontainers.containers.Neo4jContainer;
+import org.testcontainers.containers.PostgreSQLContainer;
+import org.testcontainers.junit.jupiter.Container;
+import org.testcontainers.junit.jupiter.Testcontainers;
+
+import javax.sql.DataSource;
+import java.sql.Timestamp;
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
+import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
+@Tag("integration")
+@Testcontainers
+@SpringBootTest(properties = {
+        "spring.datasource.url=jdbc:postgresql://127.0.0.1:1/unreachable",
+        "spring.datasource.username=unused",
+        "spring.datasource.password=unused",
+        "spring.neo4j.uri=bolt://127.0.0.1:1",
+        "spring.neo4j.authentication.username=unused",
+        "spring.neo4j.authentication.password=unused",
+        "spring.jpa.hibernate.ddl-auto=create",
+        "spring.sql.init.mode=never",
+        "spring.session.jdbc.initialize-schema=never",
+        "BACKUP_DIR=unused-test-directory",
+        "DB_USER=unused",
+        "DB_PASS=unused",
+        "DB_DATABASE=unused"
+})
+@Import(IsolatedDatabaseIntegrationTest.ContainerDatabaseConfiguration.class)
+class IsolatedDatabaseIntegrationTest {
+    private static final String NEO4J_PASSWORD = "disposable-test-password";
+
+    @Container
+    private static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:16-alpine")
+            .withDatabaseName("colectiva_test")
+            .withUsername("colectiva_test")
+            .withPassword("disposable-test-password");
+
+    @Container
+    private static final Neo4jContainer<?> NEO4J = new Neo4jContainer<>("neo4j:5-community")
+            .withAdminPassword(NEO4J_PASSWORD);
+
+    @MockitoBean
+    private TideService tideService;
+
+    @Autowired
+    private DataSource dataSource;
+    @Autowired
+    private PointRepository points;
+    @Autowired
+    private PointService pointService;
+    @Autowired
+    private EntityManager entityManager;
+    @Autowired
+    private DockRepository docks;
+    @Autowired
+    private TideRepository tides;
+    @Autowired
+    @Qualifier("transactionManager")
+    private PlatformTransactionManager postgresTransactions;
+    @Autowired
+    private UserRepository users;
+    @Autowired
+    private WebApplicationContext webContext;
+
+    @Test
+    void applicationConnectsOnlyToDisposableDatabases() throws Exception {
+        try (var connection = dataSource.getConnection()) {
+            assertEquals(POSTGRES.getJdbcUrl(), connection.getMetaData().getURL());
+        }
+        assertEquals(1, new JdbcTemplate(dataSource).queryForObject("SELECT 1", Integer.class));
+        Point point = new Point();
+        point.setLatitude(-34.0);
+        point.setLongitude(-58.0);
+        Point saved = points.save(point);
+        assertTrue(points.findById(saved.getId()).isPresent());
+    }
+
+    @Test
+    @Transactional("transactionManager")
+    void nearbyDocksQueryFiltersByRiverAndExcludesDeletedDocks() {
+        Via via = new Via();
+        via.setName("Test River");
+        via.setCategory(ViaCategory.RIVER);
+        entityManager.persist(via);
+        Dock first = dock("Delta first", -34.00, via);
+        Dock second = dock("Delta second", -34.02, via);
+        Dock deleted = dock("Delta deleted", -34.03, via);
+        entityManager.persist(first);
+        entityManager.persist(second);
+        entityManager.persist(deleted);
+        entityManager.flush();
+        entityManager.remove(deleted);
+        entityManager.flush();
+        entityManager.clear();
+
+        var page = docks.findNearby("río delta", -34.001, -58.0, PageRequest.of(0, 1));
+        assertEquals(2, page.getTotalElements());
+        assertEquals("Delta first", page.getContent().getFirst().getName());
+        assertEquals("Delta second", docks.findNearby("río delta", -34.001, -58.0,
+                PageRequest.of(1, 1)).getContent().getFirst().getName());
+    }
+
+    @Test
+    @Transactional("transactionManager")
+    void tideQueryUsesLatestReadingAndPrefersObservedAtSameTime() {
+        NetworkStation station = new NetworkStation();
+        station.setId(90001L);
+        entityManager.persist(station);
+        Timestamp start = Timestamp.valueOf("2026-11-06 08:00:00");
+        Timestamp end = Timestamp.valueOf("2026-11-06 11:00:00");
+        entityManager.persist(tide("old", station, "2026-11-06 09:00:00", false));
+        entityManager.persist(tide("forecast", station, "2026-11-06 10:00:00", true));
+        entityManager.persist(tide("observed", station, "2026-11-06 10:00:00", false));
+        entityManager.persist(tide("after", station, "2026-11-06 11:00:01", false));
+        entityManager.flush();
+
+        assertEquals("observed", tides
+                .findFirstByStationIdAndStartBetweenOrderByStartDescForecastAsc(90001L, start, end)
+                .orElseThrow().getId());
+    }
+
+    @Test
+    void postgresRollbackRemovesOnlyTheUncommittedTestData() {
+        new TransactionTemplate(postgresTransactions).executeWithoutResult(status -> {
+            NetworkStation station = new NetworkStation();
+            station.setId(90002L);
+            entityManager.persist(station);
+            entityManager.flush();
+            status.setRollbackOnly();
+        });
+        assertEquals(0, new JdbcTemplate(dataSource).queryForObject(
+                "SELECT count(*) FROM network_station WHERE id = ?", Integer.class, 90002L));
+    }
+
+    @Test
+    @Transactional("neo4jTransactionManager")
+    void serviceableSegmentsAreFilteredByRouteAndOrderedBySequence() {
+        Point first = point(-34.0);
+        Point second = point(-34.1);
+        Point third = point(-34.2);
+        points.createServiceable(second.getId(), third.getId(), 1.0, null, "route-a", 2);
+        points.createServiceable(first.getId(), second.getId(), 1.0, null, "route-a", 1);
+        points.createServiceable(first.getId(), third.getId(), 1.0, null, "route-b", 3);
+
+        var segments = points.findServiceableSegmentsByRoute("route-a");
+        assertEquals(List.of(1, 2), segments.stream().map(segment -> segment.sequence()).toList());
+        assertEquals(first.getId(), segments.getFirst().originId());
+        assertEquals(third.getId(), segments.getLast().targetId());
+    }
+
+    @Test
+    void failedGraphLoadRollsBackItsPriorDeletion() {
+        Point existing = new Point();
+        existing.setLatitude(-34.0);
+        existing.setLongitude(-58.0);
+        existing.setSignature("rollback-test");
+        Long existingId = points.save(existing).getId();
+        NetworkLoadRequest request = new NetworkLoadRequest("test", "test", "rollback-test",
+                "route-rollback", List.of(), List.of(
+                new NetworkLoadRequest.EdgeDto(-1L, 123456L, 123457L, "serviceable", null, 1.0, null, null, 1),
+                new NetworkLoadRequest.EdgeDto(-2L, 123457L, 123458L, "serviceable", null, 1.0, null, null, 1)));
+
+        assertThrows(IllegalArgumentException.class, () -> pointService.bulkLoad(request));
+        assertTrue(points.findById(existingId).isPresent());
+    }
+
+    @Test
+    @Transactional("transactionManager")
+    void signupRequiresUserManageThroughActualSecurityChain() throws Exception {
+        MockMvc mvc = MockMvcBuilders.webAppContextSetup(webContext).apply(springSecurity()).build();
+        String email = "integration-signup@example.test";
+        String body = "{\"username\":\"" + email + "\",\"password\":\"test-password\"}";
+
+        mvc.perform(post("/api/signup").contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().is4xxClientError());
+        mvc.perform(post("/api/signup").with(user("other").authorities(new SimpleGrantedAuthority("Role.Manage")))
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isForbidden());
+        assertTrue(users.findByEmail(email).isEmpty());
+
+        mvc.perform(post("/api/signup").with(user("admin").authorities(new SimpleGrantedAuthority("User.Manage")))
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isOk());
+        assertTrue(users.findByEmail(email).isPresent());
+
+        mvc.perform(post("/api/users").with(user("admin").authorities(new SimpleGrantedAuthority("User.Manage")))
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().is4xxClientError());
+    }
+
+    @Test
+    void invalidJwtReturnsUnauthorizedThroughActualSecurityChain() throws Exception {
+        MockMvc mvc = MockMvcBuilders.webAppContextSetup(webContext).apply(springSecurity()).build();
+        mvc.perform(get("/api/next-trips").header("Authorization", "Bearer invalid"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(content().contentType(MediaType.APPLICATION_JSON))
+                .andExpect(jsonPath("$.error").value("Invalid or expired token"));
+    }
+
+    private Dock dock(String name, double latitude, Via via) {
+        Dock dock = new Dock();
+        dock.setName(name);
+        dock.setLatitude(latitude);
+        dock.setLongitude(-58.0);
+        dock.setVia(via);
+        return dock;
+    }
+
+    private Tide tide(String id, NetworkStation station, String time, boolean forecast) {
+        Tide tide = new Tide();
+        tide.setId(id);
+        tide.setStation(station);
+        tide.setStart(Timestamp.valueOf(time));
+        tide.setForecast(forecast);
+        tide.setValue(1.0);
+        return tide;
+    }
+
+    private Point point(double latitude) {
+        Point point = new Point();
+        point.setLatitude(latitude);
+        point.setLongitude(-58.0);
+        return points.save(point);
+    }
+
+    @TestConfiguration(proxyBeanMethods = false)
+    static class ContainerDatabaseConfiguration {
+        @Bean
+        @Primary
+        DataSource testDataSource() {
+            DriverManagerDataSource dataSource = new DriverManagerDataSource();
+            dataSource.setDriverClassName("org.postgresql.Driver");
+            dataSource.setUrl(POSTGRES.getJdbcUrl());
+            dataSource.setUsername(POSTGRES.getUsername());
+            dataSource.setPassword(POSTGRES.getPassword());
+            return dataSource;
+        }
+
+        @Bean(destroyMethod = "close")
+        @Primary
+        Driver testNeo4jDriver() {
+            return GraphDatabase.driver(NEO4J.getBoltUrl(),
+                    AuthTokens.basic("neo4j", NEO4J_PASSWORD));
+        }
+    }
+}

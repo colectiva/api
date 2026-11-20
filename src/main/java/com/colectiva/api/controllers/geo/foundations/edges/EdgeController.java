@@ -2,8 +2,10 @@ package com.colectiva.api.controllers.geo.foundations.edges;
 
 import com.colectiva.api.repositories.geo.foundations.nodes.PointRepository;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.Map;
 
@@ -22,7 +24,7 @@ public class EdgeController {
     @PreAuthorize("hasAnyAuthority('Map.Editor')")
     public ResponseEntity<Void> updateNavigable(@PathVariable Long id, @RequestBody Map<String, Object> updates) {
 
-        Double newDistance = (Double) updates.get("distance");
+        Double newDistance = distance(updates);
 
         pointRepository.updateNavigableDistance(id, newDistance);
         return ResponseEntity.noContent().build();
@@ -32,7 +34,7 @@ public class EdgeController {
     @PreAuthorize("hasAnyAuthority('Map.Editor')")
     public ResponseEntity<Void> updateWalkable(@PathVariable Long id, @RequestBody Map<String, Object> updates) {
 
-        Double newDistance = (Double) updates.get("distance");
+        Double newDistance = distance(updates);
 
         pointRepository.updateWalkableDistance(id, newDistance);
         return ResponseEntity.noContent().build();
@@ -59,4 +61,10 @@ public class EdgeController {
         return ResponseEntity.noContent().build();
     }
 
+    private Double distance(Map<String, Object> updates) {
+        if (!(updates.get("distance") instanceof Number number)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "A numeric distance is required");
+        }
+        return number.doubleValue();
+    }
 }

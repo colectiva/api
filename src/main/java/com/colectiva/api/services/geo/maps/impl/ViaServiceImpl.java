@@ -59,7 +59,7 @@ public class ViaServiceImpl implements ViaService {
     @Override
     public void remove(long id) {
         var via = getById(id);
-        if(via.getDeletedAt() != null) {
+        if(via.getDeletedAt() == null) {
             var d = LocalDateTime.now();
             via.setDeletedAt(d);
             viaRepository.save(via);

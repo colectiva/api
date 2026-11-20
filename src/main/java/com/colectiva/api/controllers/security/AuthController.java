@@ -46,7 +46,7 @@ public class AuthController {
     }
 
     @PostMapping("/signup")
-    @PreAuthorize("permitAll()")
+    @PreAuthorize("hasAuthority('User.Manage')")
     public ResponseEntity<String> signup(@RequestBody SignupRequest req) {
         // req.username() ahora se guarda en el campo email de la BD
         userService.registerUser(req.username(), req.password());

@@ -11,7 +11,6 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.io.IOException;
-import java.net.MalformedURLException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
@@ -66,13 +65,16 @@ public class BackupController {
 
     @GetMapping("/download/{filename}")
     @PreAuthorize("hasAuthority('Backup.Download')")
-    public ResponseEntity<Resource> downloadBackup(@PathVariable String filename) throws MalformedURLException {
-        Path file = backupStorage.resolve(filename).normalize();
-        Resource resource = new UrlResource(file.toUri());
-
-        if (!resource.exists()) {
+    public ResponseEntity<Resource> downloadBackup(@PathVariable String filename) throws IOException {
+        Path root = backupStorage.toAbsolutePath().normalize();
+        Path file = root.resolve(filename).normalize();
+        if (!file.startsWith(root) || !Files.isRegularFile(file)) {
             return ResponseEntity.notFound().build();
         }
+        if (!file.toRealPath().startsWith(root.toRealPath())) {
+            return ResponseEntity.notFound().build();
+        }
+        Resource resource = new UrlResource(file.toUri());
 
         return ResponseEntity.ok()
                 .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + resource.getFilename() + "\"")

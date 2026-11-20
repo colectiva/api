@@ -12,12 +12,15 @@ import com.colectiva.api.repositories.ScheduleRepository;
 import com.colectiva.api.services.BranchService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.http.HttpStatus;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.time.format.DateTimeParseException;
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -37,7 +40,12 @@ public class TripSearchController {
             @RequestParam String time,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) { // Requerimos fecha exacta
 
-        LocalTime parsedTime = LocalTime.parse(time);
+        LocalTime parsedTime;
+        try {
+            parsedTime = LocalTime.parse(time);
+        } catch (DateTimeParseException e) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid time", e);
+        }
         String weekday = switch (date.getDayOfWeek()) {
             case MONDAY -> "L";
             case TUESDAY -> "M";

@@ -12,6 +12,8 @@ import com.colectiva.api.models.projections.RouteNoBranchProjection;
 import com.colectiva.api.repositories.ScheduleRepository;
 import com.colectiva.api.services.BranchService;
 import org.junit.jupiter.api.Test;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 import java.time.LocalDate;
 import java.time.LocalTime;
@@ -19,8 +21,34 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.Mockito.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 class TripSearchControllerTest {
+    @Test
+    void malformedTimeReturnsBadRequestWithoutCallingRepositories() throws Exception {
+        ScheduleRepository repository = mock(ScheduleRepository.class);
+        BranchService branchService = mock(BranchService.class);
+        MockMvc mvc = MockMvcBuilders.standaloneSetup(new TripSearchController(repository, branchService)).build();
+
+        mvc.perform(get("/api/next-trips")
+                        .param("origin", "1").param("destination", "2")
+                        .param("date", "2026-11-06").param("time", "25:00"))
+                .andExpect(status().isBadRequest());
+        verifyNoInteractions(repository, branchService);
+    }
+
+    @Test
+    void noDeparturesReturnsEmptyWithoutQueryingDestinations() {
+        ScheduleRepository repository = mock(ScheduleRepository.class);
+        BranchService branchService = mock(BranchService.class);
+        when(repository.findStarts(1L, LocalTime.of(8, 0), "V")).thenReturn(List.of());
+        assertEquals(List.of(), new TripSearchController(repository, branchService)
+                .findTrips(1L, 2L, "08:00", LocalDate.of(2026, 11, 6)));
+        verify(repository, never()).findEnds(anyList(), anyLong());
+        verifyNoInteractions(branchService);
+    }
+
     @Test
     void returnsDirectTripsUsingCombinedTripShape() {
         ScheduleRepository repository = mock(ScheduleRepository.class);
@@ -52,7 +80,7 @@ class TripSearchControllerTest {
                 .thenReturn(new BranchExpectedRouteDto(null, expectedRoute, null, RouteStatus.OK));
 
         List<CombinedTripDto> trips = new TripSearchController(repository, branchService)
-                .findTrips(1L, 2L, "08:00", "V", LocalDate.of(2026, 11, 6));
+                .findTrips(1L, 2L, "08:00", LocalDate.of(2026, 11, 6));
 
         assertEquals(1, trips.size());
         CombinedTripDto trip = trips.getFirst();
