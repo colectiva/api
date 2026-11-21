@@ -1,6 +1,8 @@
 package com.colectiva.api.services;
 
 import com.colectiva.api.models.*;
+import com.colectiva.api.models.dto.CreateRouteWithoutItineraryRequest;
+import com.colectiva.api.models.dto.CreatedRouteDto;
 import com.colectiva.api.repositories.BranchRepository;
 import com.colectiva.api.repositories.CompanyRepository;
 import com.colectiva.api.repositories.RouteRepository;
@@ -8,6 +10,8 @@ import com.colectiva.api.repositories.ScheduleRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -20,6 +24,21 @@ public class RouteService {
     private final ScheduleRepository scheduleRepository;
     private final CompanyRepository companyRepository;
     private final BranchRepository branchRepository;
+
+    @Transactional
+    public CreatedRouteDto createWithoutItinerary(CreateRouteWithoutItineraryRequest request) {
+        if (request.name() == null || request.name().isBlank()
+                || request.description() == null || request.branchId() == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Nombre, descripción y ramal son obligatorios");
+        }
+        Branch branch = branchRepository.findById(request.branchId())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Ramal no encontrado"));
+        Route route = new Route();
+        updateRouteFields(route, null, request.name(), request.description(), branch, Boolean.TRUE.equals(request.original()));
+        route = routeRepository.save(route);
+        return new CreatedRouteDto(route.getId(), route.getName(), route.getDescription(),
+                branch.getId(), route.getOriginal());
+    }
 
     @Transactional
     public Route generateFromItinerary(Itinerary itinerary, LocalTime startTime, String name, String description, Long branchId, boolean original) {

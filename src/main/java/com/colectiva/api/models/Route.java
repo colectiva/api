@@ -34,7 +34,7 @@ public class Route {
 
     @NotFound(action = NotFoundAction.IGNORE)
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "itinerary_id", nullable = false)
+    @JoinColumn(name = "itinerary_id")
     private Itinerary itinerary;
 
     @Column(nullable = false)

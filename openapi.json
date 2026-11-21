@@ -47,6 +47,71 @@
     }
   ],
   "paths": {
+    "/api/docks/{dockId}/synonyms": {
+      "parameters": [
+        {
+          "name": "dockId",
+          "in": "path",
+          "required": true,
+          "schema": { "type": "integer", "format": "int64" }
+        }
+      ],
+      "get": {
+        "tags": ["Muelles"],
+        "summary": "Listar sinónimos de un muelle",
+        "responses": {
+          "200": {
+            "description": "Sinónimos del muelle",
+            "content": {
+              "application/json": {
+                "schema": { "type": "array", "items": { "$ref": "#/components/schemas/DockSynonym" } }
+              }
+            }
+          },
+          "404": { "description": "Muelle no encontrado." }
+        }
+      },
+      "post": {
+        "tags": ["Muelles"],
+        "summary": "Agregar un sinónimo",
+        "description": "Requiere el permiso Dock.Manage. Se eliminan los espacios al principio y al final.",
+        "security": [{ "bearerAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": { "schema": { "$ref": "#/components/schemas/DockSynonymRequest" } }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Sinónimo creado",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/DockSynonym" } }
+            }
+          },
+          "400": { "description": "Sinónimo vacío." },
+          "403": { "description": "Permiso insuficiente." },
+          "404": { "description": "Muelle no encontrado." }
+        }
+      }
+    },
+    "/api/docks/{dockId}/synonyms/{synonymId}": {
+      "delete": {
+        "tags": ["Muelles"],
+        "summary": "Eliminar permanentemente un sinónimo",
+        "description": "Requiere el permiso Dock.Manage.",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          { "name": "dockId", "in": "path", "required": true, "schema": { "type": "integer", "format": "int64" } },
+          { "name": "synonymId", "in": "path", "required": true, "schema": { "type": "integer", "format": "int64" } }
+        ],
+        "responses": {
+          "204": { "description": "Sinónimo eliminado permanentemente." },
+          "403": { "description": "Permiso insuficiente." },
+          "404": { "description": "Muelle o sinónimo no encontrado para ese muelle." }
+        }
+      }
+    },
     "/api/login": {
       "post": {
         "tags": [
@@ -1035,6 +1100,118 @@
           },
           "403": {
             "description": "El usuario no tiene la autoridad requerida."
+          }
+        }
+      }
+    },
+    "/api/routes/without-itinerary": {
+      "post": {
+        "tags": [
+          "Recorridos"
+        ],
+        "summary": "Crear recorrido sin itinerario",
+        "description": "Crea un recorrido asociado a un ramal, sin itinerario ni horarios. En bases de datos existentes es necesario aplicar previamente la migración que permite itinerary_id nulo.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-required-authority": "Route.Manage",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateRouteWithoutItineraryRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Recorrido creado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreatedRoute"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Falta el nombre, la descripción o el ramal, o el nombre está vacío."
+          },
+          "401": {
+            "description": "Autenticación requerida o credenciales inválidas."
+          },
+          "403": {
+            "description": "El usuario no tiene la autoridad requerida."
+          },
+          "404": {
+            "description": "Ramal no encontrado."
+          }
+        }
+      }
+    },
+    "/api/routes/{routeId}/itineraries": {
+      "post": {
+        "tags": [
+          "Recorridos",
+          "Itinerarios"
+        ],
+        "summary": "Crear itinerario a partir de un recorrido",
+        "description": "Crea un itinerario independiente sin modificar el itinerario asociado al recorrido. Copia su nombre y descripción. Con useBranchStartTime=true utiliza el muelle y horario de salida del ramal; rechaza horarios anteriores y no duplica una escala que coincida con el origen en muelle y hora. Con false utiliza como origen el horario más temprano y requiere al menos un horario. Las distancias son segundos enteros desde el origen. Los horarios no incluyen fecha, por lo que no se puede inferir un cruce de medianoche. Requiere ambas autoridades: Itinerary.Manage y Stopover.Manage.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-required-authorities": [
+          "Itinerary.Manage",
+          "Stopover.Manage"
+        ],
+        "parameters": [
+          {
+            "name": "routeId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "useBranchStartTime",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": true
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Itinerario creado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreatedItinerary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Falta el origen requerido, hay horarios inválidos o anteriores a la salida del ramal, o los intervalos no son segundos enteros."
+          },
+          "401": {
+            "description": "Autenticación requerida o credenciales inválidas."
+          },
+          "403": {
+            "description": "El usuario no tiene ambas autoridades requeridas."
+          },
+          "404": {
+            "description": "Recorrido no encontrado."
           }
         }
       }
@@ -2967,7 +3144,7 @@
           "Spring Data REST"
         ],
         "summary": "Buscar muelles cercanos",
-        "description": "Método de búsqueda expuesto por Spring Data REST; la representación depende de la proyección solicitada.",
+        "description": "Busca cada palabra en el nombre del muelle, la vía, su categoría o los sinónimos, sin distinguir mayúsculas ni tildes. Devuelve los muelles por distancia con todos sus sinónimos.",
         "parameters": [
           {
             "name": "q",
@@ -2976,12 +3153,12 @@
             "schema": {
               "type": "string"
             },
-            "description": "Texto del muelle o de su vía."
+            "description": "Texto del muelle, su vía, categoría o sinónimos."
           },
           {
             "name": "lat",
             "in": "query",
-            "required": false,
+            "required": true,
             "schema": {
               "type": "number",
               "format": "double"
@@ -2990,7 +3167,7 @@
           {
             "name": "lng",
             "in": "query",
-            "required": false,
+            "required": true,
             "schema": {
               "type": "number",
               "format": "double"
@@ -3028,15 +3205,6 @@
             "style": "form",
             "explode": true,
             "description": "Uno o más valores propiedad,dirección."
-          },
-          {
-            "name": "projection",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string"
-            },
-            "description": "Nombre de una proyección registrada para la entidad."
           }
         ],
         "responses": {
@@ -3045,7 +3213,7 @@
             "content": {
               "application/hal+json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HalCollection"
+                  "$ref": "#/components/schemas/DockSearchCollection"
                 }
               }
             }
@@ -13926,6 +14094,53 @@
           }
         }
       },
+      "DockSynonym": {
+        "type": "object",
+        "required": ["id", "synonym"],
+        "properties": {
+          "id": { "type": "integer", "format": "int64" },
+          "synonym": { "type": "string" }
+        }
+      },
+      "DockSynonymRequest": {
+        "type": "object",
+        "required": ["synonym"],
+        "properties": {
+          "synonym": { "type": "string", "minLength": 1, "maxLength": 255 }
+        }
+      },
+      "DockSearchResult": {
+        "allOf": [
+          { "$ref": "#/components/schemas/Dock" },
+          {
+            "type": "object",
+            "required": ["synonyms"],
+            "properties": {
+              "synonyms": {
+                "type": "array",
+                "items": { "$ref": "#/components/schemas/DockSynonym" }
+              },
+              "_links": { "type": "object", "additionalProperties": { "$ref": "#/components/schemas/HalLink" } }
+            }
+          }
+        ]
+      },
+      "DockSearchCollection": {
+        "allOf": [
+          { "$ref": "#/components/schemas/HalCollection" },
+          {
+            "type": "object",
+            "properties": {
+              "_embedded": {
+                "type": "object",
+                "properties": {
+                  "docks": { "type": "array", "items": { "$ref": "#/components/schemas/DockSearchResult" } }
+                }
+              }
+            }
+          }
+        ]
+      },
       "Dock": {
         "type": "object",
         "properties": {
@@ -14083,7 +14298,13 @@
             "type": "boolean"
           },
           "itinerary": {
-            "$ref": "#/components/schemas/Itinerary"
+            "type": "object",
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Itinerary"
+              }
+            ]
           },
           "branch": {
             "$ref": "#/components/schemas/Branch"
@@ -14558,6 +14779,99 @@
               "WALKWAY",
               "BRIDGE"
             ]
+          }
+        }
+      },
+      "CreateRouteWithoutItineraryRequest": {
+        "type": "object",
+        "required": [
+          "name",
+          "description",
+          "branchId"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "No puede estar vacío ni contener solamente espacios."
+          },
+          "description": {
+            "type": "string"
+          },
+          "branchId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "original": {
+            "type": "boolean",
+            "nullable": true,
+            "default": false,
+            "description": "Si se omite o es null, se interpreta como false."
+          }
+        }
+      },
+      "CreatedRoute": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "branchId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "original": {
+            "type": "boolean"
+          }
+        }
+      },
+      "CreatedItinerary": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "dockId": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Muelle de origen del itinerario."
+          },
+          "stopovers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CreatedItineraryStopover"
+            }
+          }
+        }
+      },
+      "CreatedItineraryStopover": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "dockId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "distance": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Segundos transcurridos desde el origen."
           }
         }
       },

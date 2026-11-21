@@ -2,6 +2,7 @@ package com.colectiva.api.integration;
 
 import com.colectiva.api.models.geo.foundations.nodes.Point;
 import com.colectiva.api.models.Dock;
+import com.colectiva.api.models.DockSynonym;
 import com.colectiva.api.models.geo.maps.Via;
 import com.colectiva.api.models.geo.maps.ViaCategory;
 import com.colectiva.api.models.tide.NetworkStation;
@@ -52,6 +53,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @Tag("integration")
@@ -144,6 +146,87 @@ class IsolatedDatabaseIntegrationTest {
         assertEquals("Delta first", page.getContent().getFirst().getName());
         assertEquals("Delta second", docks.findNearby("río delta", -34.001, -58.0,
                 PageRequest.of(1, 1)).getContent().getFirst().getName());
+    }
+
+    @Test
+    @Transactional("transactionManager")
+    void nearbySearchMatchesAccentsAndSynonymsWithCorrectPaginationAndHal() throws Exception {
+        Via via = new Via();
+        via.setName("Río Capitán");
+        via.setCategory(ViaCategory.RIVER);
+        entityManager.persist(via);
+        Dock first = dock("CAFyS Río Capitán", -34.00, via);
+        Dock second = dock("Hospital del Delta", -34.02, via);
+        entityManager.persist(first);
+        entityManager.persist(second);
+        DockSynonym synonym = new DockSynonym();
+        synonym.setDock(first);
+        synonym.setSynonym("Salíta Capitán");
+        entityManager.persist(synonym);
+        entityManager.flush();
+        entityManager.clear();
+
+        assertEquals(1, docks.findNearby("SALITA capitan", -34.001, -58.0,
+                PageRequest.of(0, 10)).getTotalElements());
+        assertEquals(1, docks.findNearby("cafys rio capitán", -34.001, -58.0,
+                PageRequest.of(0, 10)).getTotalElements());
+        assertEquals(2, docks.findNearby("rio capitan", -34.001, -58.0,
+                PageRequest.of(0, 1)).getTotalElements());
+        assertEquals(0, docks.findNearby("inexistente", -34.001, -58.0,
+                PageRequest.of(0, 10)).getTotalElements());
+        assertEquals(2, docks.findNearby(null, -34.001, -58.0,
+                PageRequest.of(0, 10)).getTotalElements());
+
+        MockMvc mvc = MockMvcBuilders.webAppContextSetup(webContext).apply(springSecurity()).build();
+        mvc.perform(get("/api/docks/search/findNearby").param("q", "salita")
+                        .param("lat", "-34.001").param("lng", "-58.0")
+                        .accept("application/hal+json"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$._embedded.docks[0].id").value(first.getId()))
+                .andExpect(jsonPath("$._embedded.docks[0].synonyms[0].synonym").value("Salíta Capitán"))
+                .andExpect(jsonPath("$.page.totalElements").value(1));
+        mvc.perform(get("/api/docks/search/findNearby").param("q", "hospital")
+                        .param("lat", "-34.001").param("lng", "-58.0")
+                        .accept("application/hal+json"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$._embedded.docks[0].synonyms").isEmpty());
+        mvc.perform(get("/api/docks/" + first.getId()).accept("application/hal+json"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.synonyms").doesNotExist());
+    }
+
+    @Test
+    @Transactional("transactionManager")
+    void synonymEndpointsEnforcePermissionsAndDeletePermanently() throws Exception {
+        Via via = new Via();
+        via.setName("Test");
+        entityManager.persist(via);
+        Dock dock = dock("Dock", -34.0, via);
+        entityManager.persist(dock);
+        Dock other = dock("Other", -34.1, via);
+        entityManager.persist(other);
+        DockSynonym synonym = new DockSynonym();
+        synonym.setDock(dock);
+        synonym.setSynonym("hospital");
+        entityManager.persist(synonym);
+        entityManager.flush();
+
+        MockMvc mvc = MockMvcBuilders.webAppContextSetup(webContext).apply(springSecurity()).build();
+        var editor = user("editor").authorities(new SimpleGrantedAuthority("Dock.Manage"));
+        var otherPermission = user("other").authorities(new SimpleGrantedAuthority("Dock.Delete"));
+        String base = "/api/docks/" + dock.getId() + "/synonyms";
+        mvc.perform(get(base)).andExpect(status().isOk()).andExpect(jsonPath("$[0].id").value(synonym.getId()));
+        mvc.perform(post(base).with(otherPermission).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"synonym\":\"salita\"}")).andExpect(status().isForbidden());
+        mvc.perform(delete(base + "/" + synonym.getId()).with(otherPermission)).andExpect(status().isForbidden());
+        mvc.perform(delete("/api/docks/" + other.getId() + "/synonyms/" + synonym.getId()).with(editor))
+                .andExpect(status().isNotFound());
+        mvc.perform(post(base).with(editor).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"synonym\":\"  salita  \"}"))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.synonym").value("salita"));
+        mvc.perform(delete(base + "/" + synonym.getId()).with(editor)).andExpect(status().isNoContent());
+        entityManager.flush();
+        assertEquals(0, new JdbcTemplate(dataSource).queryForObject(
+                "SELECT count(*) FROM dock_synonyms WHERE id = ?", Integer.class, synonym.getId()));
     }
 
     @Test

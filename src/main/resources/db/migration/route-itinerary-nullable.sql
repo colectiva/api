@@ -1,0 +1,1 @@
+ALTER TABLE route ALTER COLUMN itinerary_id DROP NOT NULL;

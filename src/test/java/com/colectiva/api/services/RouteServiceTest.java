@@ -6,6 +6,7 @@ import com.colectiva.api.models.Itinerary;
 import com.colectiva.api.models.Route;
 import com.colectiva.api.models.Schedule;
 import com.colectiva.api.models.Stopover;
+import com.colectiva.api.models.dto.CreateRouteWithoutItineraryRequest;
 import com.colectiva.api.repositories.BranchRepository;
 import com.colectiva.api.repositories.CompanyRepository;
 import com.colectiva.api.repositories.RouteRepository;
@@ -19,6 +20,7 @@ import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
@@ -29,6 +31,53 @@ class RouteServiceTest {
     private final CompanyRepository companies = mock(CompanyRepository.class);
     private final BranchRepository branches = mock(BranchRepository.class);
     private final RouteService service = new RouteService(routes, schedules, companies, branches);
+
+    @Test
+    void createsRouteWithoutItineraryOrSchedules() {
+        Branch branch = new Branch();
+        branch.setId(20L);
+        when(branches.findById(20L)).thenReturn(Optional.of(branch));
+        when(routes.save(any(Route.class))).thenAnswer(invocation -> {
+            Route saved = invocation.getArgument(0);
+            saved.setId(8L);
+            return saved;
+        });
+
+        var result = service.createWithoutItinerary(
+                new CreateRouteWithoutItineraryRequest("Route", "Description", 20L, true));
+
+        ArgumentCaptor<Route> captor = ArgumentCaptor.forClass(Route.class);
+        verify(routes).save(captor.capture());
+        assertNull(captor.getValue().getItinerary());
+        assertSame(branch, captor.getValue().getBranch());
+        assertEquals(8L, result.id());
+        assertEquals(20L, result.branchId());
+        assertEquals(true, result.original());
+        verifyNoInteractions(schedules);
+    }
+
+    @Test
+    void missingBranchOrRequiredFieldsCannotCreateRoute() {
+        assertThrows(org.springframework.web.server.ResponseStatusException.class,
+                () -> service.createWithoutItinerary(new CreateRouteWithoutItineraryRequest("Route", "d", 20L, false)));
+        assertThrows(org.springframework.web.server.ResponseStatusException.class,
+                () -> service.createWithoutItinerary(new CreateRouteWithoutItineraryRequest(" ", "d", 20L, false)));
+        verify(routes, never()).save(any());
+        verifyNoInteractions(schedules);
+    }
+
+    @Test
+    void defaultsOriginalToFalseWhenOmitted() {
+        Branch branch = new Branch();
+        branch.setId(20L);
+        when(branches.findById(20L)).thenReturn(Optional.of(branch));
+        when(routes.save(any(Route.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        var result = service.createWithoutItinerary(
+                new CreateRouteWithoutItineraryRequest("Route", "Description", 20L, null));
+
+        assertEquals(false, result.original());
+    }
 
     @Test
     void generatesStartAndStopSchedulesFromItineraryOffsets() {
