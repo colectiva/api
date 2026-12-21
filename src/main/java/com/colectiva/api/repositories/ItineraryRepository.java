@@ -27,4 +27,8 @@ public interface ItineraryRepository extends JpaRepository<Itinerary, Long> {
     @PreAuthorize("hasAuthority('Itinerary.Delete')")
     void deleteById(Long id);
 
+    @Override
+    @PreAuthorize("hasAuthority('Itinerary.Delete')")
+    void delete(Itinerary entity);
+
 }

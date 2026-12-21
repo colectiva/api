@@ -30,6 +30,10 @@ public interface ScheduleRepository extends JpaRepository<Schedule, Long> {
     @PreAuthorize("hasAuthority('Schedule.Manage')")
     void deleteById(Long id);
 
+    @Override
+    @PreAuthorize("hasAuthority('Schedule.Manage')")
+    void delete(Schedule entity);
+
     // Expone el filtro en: /api/schedules/search/findByRouteId?routeId=1
     List<Schedule> findByRouteId(@Param("routeId") Long routeId);
 

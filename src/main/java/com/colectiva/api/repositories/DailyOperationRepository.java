@@ -30,5 +30,9 @@ public interface DailyOperationRepository extends JpaRepository<DailyOperation, 
     @PreAuthorize("hasAuthority('Departure.Delete')")
     void deleteById(Long id);
 
+    @Override
+    @PreAuthorize("hasAuthority('Departure.Delete')")
+    void delete(DailyOperation entity);
+
 
 }

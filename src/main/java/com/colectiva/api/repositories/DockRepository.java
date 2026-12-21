@@ -20,6 +20,10 @@ public interface DockRepository extends JpaRepository<Dock, Long> {
     @PreAuthorize("hasAuthority('Dock.Delete')")
     void deleteById(Long id);
 
+    @Override
+    @PreAuthorize("hasAuthority('Dock.Delete')")
+    void delete(Dock entity);
+
     String NORMALIZED_QUERY = "regexp_replace(normalize(lower(btrim(:q)), NFD), U&'[\\0300-\\036f]', '', 'g')";
     String NORMALIZED_DOCK = "regexp_replace(normalize(lower(dock.name), NFD), U&'[\\0300-\\036f]', '', 'g')";
     String NORMALIZED_VIA = "regexp_replace(normalize(lower(coalesce(v.name, '')), NFD), U&'[\\0300-\\036f]', '', 'g')";

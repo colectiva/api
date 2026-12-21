@@ -25,6 +25,10 @@ public interface StopoverRepository extends JpaRepository<Stopover, Long> {
     @PreAuthorize("hasAuthority('Stopover.Manage')")
     void deleteById(Long id);
 
+    @Override
+    @PreAuthorize("hasAuthority('Stopover.Manage')")
+    void delete(Stopover entity);
+
     // Esto expone tu filtro en: /api/stopovers/search/findByItineraryIdOrderByDistanceAsc?itineraryId=1
     List<Stopover> findByItineraryIdOrderByDistanceAsc(@Param("itineraryId") Long itineraryId);
 

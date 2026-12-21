@@ -1,12 +1,13 @@
 package com.colectiva.api.repositories;
 
-import com.colectiva.api.models.Itinerary;
 import com.colectiva.api.models.Role;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.rest.core.annotation.RepositoryRestResource;
 import org.springframework.security.access.prepost.PreAuthorize;
 
 import java.util.Optional;
 
+@RepositoryRestResource(exported = false)
 public interface RoleRepository extends JpaRepository<Role, Long> {
 
     @Override

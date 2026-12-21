@@ -59,6 +59,7 @@ import static org.springframework.security.test.web.servlet.setup.SecurityMockMv
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @Tag("integration")
@@ -385,6 +386,79 @@ class IsolatedDatabaseIntegrationTest {
         mvc.perform(post("/api/signup").header("Authorization", "Bearer invalid")
                         .contentType(MediaType.APPLICATION_JSON).content("{}"))
                 .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void dataRestWritesRequireTheirPermissionThroughActualSecurityChain() throws Exception {
+        Long[] ids = new TransactionTemplate(postgresTransactions).execute(status -> {
+            Via via = new Via();
+            via.setName("Write guard via");
+            entityManager.persist(via);
+            Dock dock = dock("Write guard dock", -34.0, via);
+            entityManager.persist(dock);
+            Company company = new Company();
+            company.setName("Write guard company");
+            entityManager.persist(company);
+            Company deletable = new Company();
+            deletable.setName("Write guard deletable");
+            entityManager.persist(deletable);
+            Branch branch = new Branch();
+            branch.setName("Write guard branch");
+            branch.setAvailability("L");
+            branch.setDepartureTime(LocalTime.of(10, 0));
+            branch.setDepartureDock(dock);
+            branch.setCompany(company);
+            entityManager.persist(branch);
+            Route route = new Route();
+            route.setName("Write guard route");
+            route.setDescription("Description");
+            route.setOriginal(true);
+            route.setBranch(branch);
+            entityManager.persist(route);
+            NetworkStation station = new NetworkStation();
+            station.setId(90004L);
+            station.setName("Write guard station");
+            entityManager.persist(station);
+            RouteCondition condition = new RouteCondition();
+            condition.setRoute(route);
+            condition.setStation(station);
+            condition.setMinLevel(1.0);
+            entityManager.persist(condition);
+            entityManager.flush();
+            return new Long[]{condition.getId(), deletable.getId()};
+        });
+        Long conditionId = ids[0];
+        Long companyId = ids[1];
+        MockMvc mvc = MockMvcBuilders.webAppContextSetup(webContext).apply(springSecurity()).build();
+        String patch = "{\"minLevel\":2.0}";
+
+        mvc.perform(patch("/api/routeConditions/" + conditionId).contentType(MediaType.APPLICATION_JSON).content(patch))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(patch("/api/routeConditions/" + conditionId).with(user("viewer").authorities(new SimpleGrantedAuthority("Map.Viewer")))
+                        .contentType(MediaType.APPLICATION_JSON).content(patch))
+                .andExpect(status().isForbidden());
+        mvc.perform(post("/api/routeConditions").with(user("viewer").authorities(new SimpleGrantedAuthority("Map.Viewer")))
+                        .contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isForbidden());
+        mvc.perform(delete("/api/routeConditions/" + conditionId).with(user("viewer").authorities(new SimpleGrantedAuthority("Map.Viewer"))))
+                .andExpect(status().isForbidden());
+        mvc.perform(patch("/api/routeConditions/" + conditionId).with(user("editor").authorities(new SimpleGrantedAuthority("Route.Manage")))
+                        .contentType(MediaType.APPLICATION_JSON).content(patch))
+                .andExpect(status().is2xxSuccessful());
+        mvc.perform(get("/api/routeConditions/" + conditionId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.minLevel").value(2.0));
+
+        mvc.perform(delete("/api/companies/" + companyId))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(delete("/api/companies/" + companyId).with(user("manager").authorities(new SimpleGrantedAuthority("Company.Manage"))))
+                .andExpect(status().isForbidden());
+        mvc.perform(get("/api/companies/" + companyId)).andExpect(status().isOk());
+        mvc.perform(delete("/api/companies/" + companyId).with(user("admin").authorities(new SimpleGrantedAuthority("Company.Delete"))))
+                .andExpect(status().is2xxSuccessful());
+        mvc.perform(get("/api/companies/" + companyId)).andExpect(status().isNotFound());
+
+        mvc.perform(get("/api/roles")).andExpect(status().isNotFound());
     }
 
     private Dock dock(String name, double latitude, Via via) {

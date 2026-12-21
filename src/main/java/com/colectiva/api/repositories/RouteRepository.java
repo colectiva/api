@@ -24,5 +24,9 @@ public interface RouteRepository extends JpaRepository<Route, Long> {
     @PreAuthorize("hasAuthority('Route.Delete')")
     void deleteById(Long id);
 
+    @Override
+    @PreAuthorize("hasAuthority('Route.Delete')")
+    void delete(Route entity);
+
 
 }

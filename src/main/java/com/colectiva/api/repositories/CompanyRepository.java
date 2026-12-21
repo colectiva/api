@@ -15,4 +15,8 @@ public interface CompanyRepository extends JpaRepository<Company, Long> {
     @Override
     @PreAuthorize("hasAuthority('Company.Delete')")
     void deleteById(Long id);
+
+    @Override
+    @PreAuthorize("hasAuthority('Company.Delete')")
+    void delete(Company entity);
 }

@@ -36,5 +36,9 @@ public interface BranchRepository extends JpaRepository<Branch, Long> {
     @PreAuthorize("hasAuthority('Branch.Delete')")
     void deleteById(Long id);
 
+    @Override
+    @PreAuthorize("hasAuthority('Branch.Delete')")
+    void delete(Branch entity);
+
 
 }
