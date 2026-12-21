@@ -37,7 +37,7 @@ public interface DockRepository extends JpaRepository<Dock, Long> {
             """ + NORMALIZED_QUERY + """
                   , '\\s+') AS search_terms(term)
                   WHERE search_terms.term <> ''
-                    AND """ + NORMALIZED_DOCK + " NOT LIKE '%' || search_terms.term || '%'\n"
+                    AND\s""" + NORMALIZED_DOCK + " NOT LIKE '%' || search_terms.term || '%'\n"
             + " AND " + NORMALIZED_VIA + " NOT LIKE '%' || search_terms.term || '%'\n"
             + """
                     AND NOT EXISTS (
