@@ -12,7 +12,11 @@ import org.springframework.data.neo4j.core.transaction.Neo4jTransactionManager;
 import org.springframework.data.neo4j.repository.config.EnableNeo4jRepositories;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.orm.jpa.JpaTransactionManager;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.authentication.AuthenticationProvider;
 import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
 import org.springframework.security.config.Customizer;
@@ -33,6 +37,7 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
 import org.springframework.transaction.PlatformTransactionManager;
 
 import javax.sql.DataSource;
+import java.io.IOException;
 import java.util.Properties;
 
 @Configuration
@@ -55,13 +60,35 @@ public class SecurityConfig {
             .csrf(AbstractHttpConfigurer::disable)
             .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authorizeHttpRequests(auth -> auth
-                    .requestMatchers("/api/login").permitAll()
-                    // Si querés bloquear todo lo demás descomentá la línea de abajo:
-                    // .anyRequest().authenticated()
-                    .anyRequest().permitAll() // Dejamos el resto público por ahora para que no se te rompa nada
-            ).addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class);;
+                    .requestMatchers("/error").permitAll()
+                    .requestMatchers(HttpMethod.POST, "/api/login").permitAll()
+                    .requestMatchers(HttpMethod.POST, "/routes/*/geometry").permitAll()
+                    // Lecturas privadas: usuarios y backups
+                    .requestMatchers(HttpMethod.GET, "/api/users", "/api/users/**", "/backups", "/backups/**").authenticated()
+                    // Lecturas públicas (horarios, muelles, búsqueda de viajes...). Las de /maps/** las decide @PreAuthorize.
+                    .requestMatchers(HttpMethod.GET, "/**").permitAll()
+                    .requestMatchers(HttpMethod.HEAD, "/**").permitAll()
+                    .anyRequest().authenticated()
+            )
+            .exceptionHandling(ex -> ex
+                    .authenticationEntryPoint(SecurityConfig::writeUnauthorized)
+                    .accessDeniedHandler((request, response, denied) ->
+                            writeJsonError(response, HttpServletResponse.SC_FORBIDDEN, "Forbidden")))
+            .addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class);
 
         return http.build();
+    }
+
+    private static void writeUnauthorized(HttpServletRequest request, HttpServletResponse response,
+                                          AuthenticationException exception) throws IOException {
+        writeJsonError(response, HttpServletResponse.SC_UNAUTHORIZED, "Unauthorized");
+    }
+
+    static void writeJsonError(HttpServletResponse response, int status, String message) throws IOException {
+        response.setStatus(status);
+        response.setContentType("application/json");
+        response.setCharacterEncoding("UTF-8");
+        response.getWriter().write("{\"error\":\"" + message + "\"}");
     }
 
     @Bean

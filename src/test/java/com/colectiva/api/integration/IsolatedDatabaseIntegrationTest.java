@@ -371,12 +371,20 @@ class IsolatedDatabaseIntegrationTest {
     }
 
     @Test
-    void invalidJwtReturnsUnauthorizedThroughActualSecurityChain() throws Exception {
+    void invalidJwtIsAnonymousForPublicReadsAndUnauthorizedForProtectedEndpoints() throws Exception {
         MockMvc mvc = MockMvcBuilders.webAppContextSetup(webContext).apply(springSecurity()).build();
-        mvc.perform(get("/api/next-trips").header("Authorization", "Bearer invalid"))
+        mvc.perform(get("/api/next-trips").header("Authorization", "Bearer invalid")
+                        .param("origin", "-1").param("destination", "-2")
+                        .param("time", "08:00").param("date", "2026-11-06"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$").isArray());
+        mvc.perform(get("/api/users").header("Authorization", "Bearer invalid"))
                 .andExpect(status().isUnauthorized())
-                .andExpect(content().contentType(MediaType.APPLICATION_JSON))
-                .andExpect(jsonPath("$.error").value("Invalid or expired token"));
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
+                .andExpect(jsonPath("$.error").value("Unauthorized"));
+        mvc.perform(post("/api/signup").header("Authorization", "Bearer invalid")
+                        .contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isUnauthorized());
     }
 
     private Dock dock(String name, double latitude, Via via) {

@@ -36,7 +36,7 @@ class JwtAuthenticationFilterTest {
     }
 
     @Test
-    void invalidAndExpiredTokensReturnReadableUnauthorizedWithoutCallingChain() throws Exception {
+    void invalidAndExpiredTokensContinueAsAnonymous() throws Exception {
         when(jwtService.extractUsername("invalid")).thenThrow(new MalformedJwtException("invalid"));
         when(jwtService.extractUsername("expired")).thenThrow(new ExpiredJwtException(null, null, "expired"));
         for (String token : Set.of("invalid", "expired")) {
@@ -47,10 +47,8 @@ class JwtAuthenticationFilterTest {
 
             filter.doFilter(request, response, chain);
 
-            assertEquals(401, response.getStatus());
-            assertEquals("application/json", response.getContentType());
-            assertEquals("{\"error\":\"Invalid or expired token\"}", response.getContentAsString());
-            assertNull(chain.getRequest());
+            assertEquals(200, response.getStatus());
+            assertNotNull(chain.getRequest());
             assertNull(SecurityContextHolder.getContext().getAuthentication());
         }
         verifyNoInteractions(users);

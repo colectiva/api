@@ -38,9 +38,10 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             try {
                 username = jwtService.extractUsername(jwt);
             } catch (JwtException | IllegalArgumentException e) {
-                response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
-                response.setContentType("application/json");
-                response.getWriter().write("{\"error\":\"Invalid or expired token\"}");
+                // Token inválido o vencido: se sigue como anónimo. Las lecturas públicas
+                // funcionan igual y los endpoints protegidos responden 401 (entry point).
+                SecurityContextHolder.clearContext();
+                chain.doFilter(request, response);
                 return;
             }
 
@@ -55,6 +56,6 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                 }
             }
         }
-        chain.doFilter(request, response); //*/
+        chain.doFilter(request, response);
     }
 }
