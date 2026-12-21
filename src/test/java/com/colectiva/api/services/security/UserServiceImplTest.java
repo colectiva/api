@@ -1,6 +1,8 @@
 package com.colectiva.api.services.security;
 
 import com.colectiva.api.models.Role;
+import com.colectiva.api.models.exceptions.ResourceAlreadyExistsException;
+import com.colectiva.api.models.exceptions.ResourceNotFoundException;
 import com.colectiva.api.models.security.User;
 import com.colectiva.api.repositories.RoleRepository;
 import com.colectiva.api.repositories.security.UserRepository;
@@ -25,15 +27,15 @@ class UserServiceImplTest {
 
     @Test
     void registrationHashesPasswordAndRejectsDuplicateEmail() {
-        service.registerUser("user@example.test", "secret");
+        service.registerUser("user@example.test", "long-secret");
         ArgumentCaptor<User> captor = ArgumentCaptor.forClass(User.class);
         verify(users).save(captor.capture());
-        assertTrue(encoder.matches("secret", captor.getValue().getPassword()));
-        assertNotEquals("secret", captor.getValue().getPassword());
+        assertTrue(encoder.matches("long-secret", captor.getValue().getPassword()));
+        assertNotEquals("long-secret", captor.getValue().getPassword());
         assertTrue(captor.getValue().getRoles().isEmpty());
 
         when(users.findByEmail("user@example.test")).thenReturn(Optional.of(captor.getValue()));
-        assertThrows(RuntimeException.class, () -> service.registerUser("user@example.test", "secret"));
+        assertThrows(ResourceAlreadyExistsException.class, () -> service.registerUser("user@example.test", "long-secret"));
         verify(users, times(1)).save(any(User.class));
     }
 
@@ -56,8 +58,23 @@ class UserServiceImplTest {
 
     @Test
     void assigningPermissionToMissingUserNeverCreatesRole() {
-        assertThrows(RuntimeException.class, () -> service.addAuthority("missing@example.test", "Role.Manage"));
+        assertThrows(ResourceNotFoundException.class, () -> service.addAuthority("missing@example.test", "Role.Manage"));
         verifyNoInteractions(roles);
         verify(users, never()).save(any());
+    }
+
+    @Test
+    void rejectsShortPasswordsAndUnknownPermissions() {
+        assertThrows(IllegalArgumentException.class, () -> service.registerUser("user@example.test", "1234567"));
+        verify(users, never()).save(any());
+
+        User user = new User();
+        user.setEmail("user@example.test");
+        user.setRoles(new HashSet<>());
+        when(users.findByEmail(user.getEmail())).thenReturn(Optional.of(user));
+        when(roles.findByName("Invented.Permission")).thenReturn(Optional.empty());
+        assertThrows(IllegalArgumentException.class, () -> service.addAuthority(user.getEmail(), "Invented.Permission"));
+        verify(roles, never()).save(any(Role.class));
+        assertTrue(user.getRoles().isEmpty());
     }
 }

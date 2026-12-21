@@ -35,9 +35,27 @@ distintas en origen o destino. Los feriados no se infieren del calendario.
 
 # Autenticación
 
-`POST /api/signup` requiere un usuario autenticado con el permiso `User.Manage`.
-Un token Bearer inválido o vencido responde HTTP 401 con
-`{"error":"Invalid or expired token"}`.
+`POST /api/login` con `{"email":"...","password":"..."}` devuelve
+`{"token":"...","user":{"id":1,"email":"...","permissions":["..."]}}`. El token
+dura 24 h y se firma con `JWT_SECRET` (base64, al menos 256 bits, definida en `.env`).
+Si falta, la API usa una clave aleatoria y los tokens dejan de valer al reiniciar.
+Un login fallido responde 401; después de 5 fallos en 15 minutos para el mismo
+email e IP responde 429 hasta que pase la ventana.
+
+Sin token se pueden hacer todas las lecturas `GET` públicas (horarios, muelles,
+búsqueda de viajes, etc.) y `POST /routes/{routeId}/geometry`. Las lecturas de
+`/api/users/**` y `/backups/**`, y cualquier escritura, requieren un token válido;
+sin él responden 401 con `{"error":"Unauthorized"}`, y sin el permiso necesario
+403 con `{"error":"Forbidden"}`.
+
+Un token Bearer inválido o vencido no corta la petición: se trata como anónima.
+Así una app con un token vencido sigue pudiendo consultar horarios, y los endpoints
+protegidos responden 401.
+
+`POST /api/signup` requiere `User.Manage` y una contraseña de al menos 8 caracteres.
+Para asignar o quitar permisos (`/api/users/{email}/permissions`) hace falta
+`Role.Manage`; nadie puede cambiar sus propios permisos (403) y el permiso tiene que
+existir en la tabla `roles` (si no, 400).
 
 # Tests
 

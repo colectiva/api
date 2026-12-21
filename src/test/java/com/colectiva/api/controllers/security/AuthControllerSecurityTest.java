@@ -5,6 +5,7 @@ import com.colectiva.api.models.security.records.PermissionRequest;
 import com.colectiva.api.repositories.security.UserRepository;
 import com.colectiva.api.services.security.UserService;
 import com.colectiva.api.services.security.impl.JwtService;
+import com.colectiva.api.services.security.impl.LoginAttemptLimiter;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
@@ -51,7 +52,7 @@ class AuthControllerSecurityTest {
     }
 
     @Test
-    void roleManagerMayAssignOwnPermissionsButOtherUsersMayNot() {
+    void roleManagerMayChangeOtherUsersPermissionsButNotTheirOwn() {
         try (AnnotationConfigApplicationContext context = new AnnotationConfigApplicationContext(Config.class)) {
             UserController controller = context.getBean(UserController.class);
             UserService service = context.getBean(UserService.class);
@@ -59,13 +60,24 @@ class AuthControllerSecurityTest {
             SecurityContextHolder.getContext().setAuthentication(
                     new UsernamePasswordAuthenticationToken("user@example.test", null, List.of()));
             assertThrows(AccessDeniedException.class,
-                    () -> controller.addPermission("user@example.test", request));
+                    () -> controller.addPermission("other@example.test", request));
             verifyNoInteractions(service);
+
             SecurityContextHolder.getContext().setAuthentication(
                     new UsernamePasswordAuthenticationToken("user@example.test", null,
                             List.of(new SimpleGrantedAuthority("Role.Manage"))));
-            controller.addPermission("user@example.test", request);
-            verify(service).addAuthority("user@example.test", "Map.Editor");
+            assertThrows(AccessDeniedException.class,
+                    () -> controller.addPermission("user@example.test", request));
+            assertThrows(AccessDeniedException.class,
+                    () -> controller.addPermission("USER@example.test", request));
+            assertThrows(AccessDeniedException.class,
+                    () -> controller.removePermission("user@example.test", "Role.Manage"));
+            verifyNoInteractions(service);
+
+            controller.addPermission("other@example.test", request);
+            verify(service).addAuthority("other@example.test", "Map.Editor");
+            controller.removePermission("other@example.test", "Map.Editor");
+            verify(service).deleteAuthority("other@example.test", "Map.Editor");
         }
     }
 
@@ -74,7 +86,7 @@ class AuthControllerSecurityTest {
         @Bean UserService userService() { return mock(UserService.class); }
         @Bean AuthController authController(UserService service) {
             return new AuthController(service, mock(AuthenticationManager.class),
-                    mock(JwtService.class), mock(UserRepository.class));
+                    mock(JwtService.class), mock(UserRepository.class), new LoginAttemptLimiter());
         }
         @Bean UserController userController(UserService service) {
             return new UserController(service, mock(UserRepository.class));

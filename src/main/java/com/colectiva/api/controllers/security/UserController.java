@@ -3,13 +3,16 @@ package com.colectiva.api.controllers.security;
 import com.colectiva.api.models.Role;
 import com.colectiva.api.models.security.User;
 import com.colectiva.api.models.security.records.PermissionRequest;
-import com.colectiva.api.models.security.records.SignupRequest;
 import com.colectiva.api.repositories.security.UserRepository;
 import com.colectiva.api.services.security.UserService;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.ResponseEntity;
+import com.colectiva.api.models.exceptions.ResourceNotFoundException;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.Set;
@@ -36,7 +39,7 @@ public class UserController {
     @PreAuthorize("hasAuthority('User.Manage')")
     public ResponseEntity<User> getUser(@PathVariable String username) {
         User user = userRepository.findByEmail(username)
-                .orElseThrow(() -> new RuntimeException("Usuario no encontrado"));
+                .orElseThrow(() -> new ResourceNotFoundException("Usuario no encontrado"));
         return ResponseEntity.ok(user);
     }
 
@@ -44,7 +47,7 @@ public class UserController {
     @PreAuthorize("hasAuthority('Role.Manage')")
     public ResponseEntity<Set<Role>> getUserRoles(@PathVariable String username) {
         User user = userRepository.findByEmail(username)
-                .orElseThrow(() -> new RuntimeException("Usuario no encontrado"));
+                .orElseThrow(() -> new ResourceNotFoundException("Usuario no encontrado"));
         return ResponseEntity.ok(user.getRoles());
     }
 
@@ -55,6 +58,7 @@ public class UserController {
             @PathVariable String username,
             @RequestBody PermissionRequest req) {
 
+        rejectSelfModification(username);
         userService.addAuthority(username, req.permission());
         return ResponseEntity.ok().build();
     }
@@ -65,6 +69,7 @@ public class UserController {
             @PathVariable String username,
             @PathVariable String permission) {
 
+        rejectSelfModification(username);
         userService.deleteAuthority(username, permission);
         return ResponseEntity.noContent().build();
     }
@@ -76,5 +81,11 @@ public class UserController {
         return ResponseEntity.noContent().build();
     }
 
+    /** Nadie puede agregarse ni quitarse permisos a sí mismo. */
+    private static void rejectSelfModification(String username) {
+        Authentication current = SecurityContextHolder.getContext().getAuthentication();
+        if (current != null && username != null && username.equalsIgnoreCase(current.getName())) {
+            throw new AccessDeniedException("No se pueden modificar los permisos propios");
+        }
+    }
 }
-
