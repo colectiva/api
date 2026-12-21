@@ -36,3 +36,11 @@ out/
 ### VS Code ###
 .vscode/
 proposed_tests.md
+
+### Secretos y archivos locales ###
+.env
+hs_err_pid*.log
+*.log
+json.json
+response.json
+http-client.private.env.json

@@ -6,9 +6,9 @@ services:
     container_name: local_postgres
     restart: always
     environment:
-      POSTGRES_USER: max
-      POSTGRES_PASSWORD: R3uV*m*9%##1msg5*^H7t6cxi3cz45qr
-      POSTGRES_DB: colectiva-v3
+      POSTGRES_USER: ${DB_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${DB_DATABASE}
     ports:
       - "5432:5432"
     volumes:
@@ -19,7 +19,7 @@ services:
     container_name: local_neo4j
     restart: always
     environment:
-      NEO4J_AUTH: neo4j/Sx!70fq6#YDx@5B!mv02c^^P4O8K8CY#
+      NEO4J_AUTH: ${NEO4J_AUTH}
     ports:
       - "7474:7474" # Interfaz Web (Neo4j Browser)
       - "7687:7687" # Puerto de conexión Bolt (Spring / App)
