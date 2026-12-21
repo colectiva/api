@@ -40,11 +40,6 @@ public interface ScheduleRepository extends JpaRepository<Schedule, Long> {
     List<Schedule> findByRouteIdOrderByIdAsc(Long routeId);
 
 
-    @Query("SELECT s FROM Schedule s JOIN s.route r WHERE s.dock.id = :originId AND s.time >= :time AND r.branch.availability LIKE %:weekday%")
-    List<Schedule> findStartsOld(@Param("originId") Long originId, @Param("time") LocalTime time, @Param("weekday") String weekday);
-
-    @Query("SELECT s FROM Schedule s WHERE s.route.id IN :routeIds AND s.dock.id = :destId")
-    List<Schedule> findEndsOld(@Param("routeIds") List<Long> routeIds, @Param("destId") Long destId);
 
     @Query("SELECT s FROM Schedule s JOIN FETCH s.route r JOIN FETCH s.dock d WHERE d.id = :originId AND s.time >= :time AND r.branch.availability LIKE %:weekday%")
     List<Schedule> findStarts(@Param("originId") Long originId, @Param("time") LocalTime time, @Param("weekday") String weekday);

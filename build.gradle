@@ -53,7 +53,6 @@ dependencies {
     // Source: https://mvnrepository.com/artifact/org.springframework.data/spring-data-envers
     implementation 'org.springframework.data:spring-data-envers'
     // Source: https://mvnrepository.com/artifact/org.projectlombok/lombok
-    implementation 'org.projectlombok:lombok:1.18.46'
     compileOnly 'org.projectlombok:lombok'
     annotationProcessor 'org.projectlombok:lombok'
 

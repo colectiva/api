@@ -110,7 +110,7 @@ public interface PointRepository extends Neo4jRepository<Point, Long> {
 
     @Query(
             value = """
-            MATCH (p:POINT)
+            MATCH (p:Point)
             WITH p, point.distance(
                 point({latitude: p.latitude, longitude: p.longitude}),
                 point({latitude: $latitude, longitude: $longitude})
@@ -118,7 +118,7 @@ public interface PointRepository extends Neo4jRepository<Point, Long> {
             RETURN p
             ORDER BY distance ASC
             """,
-            countQuery = "MATCH (p:POINT) RETURN count(p)"
+            countQuery = "MATCH (p:Point) RETURN count(p)"
     )
     Page<Point> findNearest(double latitude, double longitude, Pageable pageable);
 
