@@ -12,11 +12,16 @@ import com.colectiva.api.repositories.tide.NetworkSourceRepository;
 import com.colectiva.api.repositories.tide.NetworkStationRepository;
 import com.colectiva.api.repositories.tide.StationsToSyncRepository;
 import com.colectiva.api.repositories.tide.TideRepository;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.client.RestClient;
 
 import java.time.LocalDate;
@@ -26,19 +31,24 @@ import java.util.stream.Collectors;
 
 @Service
 public class TideService {
+    private static final Logger log = LoggerFactory.getLogger(TideService.class);
 
     private final RestClient restClient = RestClient.create();
     private final NetworkSourceRepository networkSourceRepository;
     private final NetworkStationRepository networkStationRepository;
     private final TideRepository tideRepository;
     private final StationsToSyncRepository stationsToSyncRepository;
+    private final TransactionTemplate transactions;
 
     @Autowired
-    public TideService(NetworkSourceRepository networkSourceRepository, NetworkStationRepository networkStationRepository, TideRepository tideRepository, StationsToSyncRepository stationsToSyncRepository) {
+    public TideService(NetworkSourceRepository networkSourceRepository, NetworkStationRepository networkStationRepository,
+                       TideRepository tideRepository, StationsToSyncRepository stationsToSyncRepository,
+                       @Qualifier("transactionManager") PlatformTransactionManager transactionManager) {
         this.networkSourceRepository = networkSourceRepository;
         this.networkStationRepository = networkStationRepository;
         this.tideRepository = tideRepository;
         this.stationsToSyncRepository = stationsToSyncRepository;
+        this.transactions = new TransactionTemplate(transactionManager);
     }
 
     // @Scheduled(cron = "0 0 0 * * MON")
@@ -103,7 +113,7 @@ public class TideService {
             try {
                 String url = String.format("https://alerta.ina.gob.ar/pub/datos/datos&timeStart=%s&timeEnd=%s&siteCode=%d&varId=2&format=json",
                         today, tomorrow, station.getId());
-                System.out.println(url);
+                log.debug("Consultando INA: {}", url);
 
                 InaTideResponse response = restClient.get().uri(url).retrieve().body(InaTideResponse.class);
 
@@ -114,7 +124,7 @@ public class TideService {
                     tideRepository.saveAll(tides);
                 }
             } catch (Exception e) {
-                System.err.println("No se pudieron obtener datos observados para la estación: " + station.getId());
+                log.error("No se pudieron obtener datos observados para la estación {}", station.getId(), e);
             }
         }
     }
@@ -137,7 +147,7 @@ public class TideService {
             try {
                 String url = String.format("https://alerta.ina.gob.ar/pub/datos/datosProno&timeStart=%s&timeEnd=%s&calId=%d&all=false&siteCode=%d&varId=2&format=json",
                         today, dayAfterTomorrow, station.getCalId(), station.getId());
-                System.out.println(url);
+                log.debug("Consultando INA: {}", url);
 
                 InaTideResponse response = restClient.get().uri(url).retrieve().body(InaTideResponse.class);
 
@@ -151,14 +161,16 @@ public class TideService {
                             .values().stream()
                             .map(dto -> mapToEntity(dto, true, station))
                             .toList();
-                    tideRepository.deleteByStationIdAndForecastTrueAndStartBetween(
-                            station.getId(), rangeStart, rangeEnd
-                    );
-
-                    tideRepository.saveAll(tides);
+                    // Borrado y guardado en una sola transacción: si falla el guardado
+                    // se conserva el pronóstico anterior.
+                    transactions.executeWithoutResult(status -> {
+                        tideRepository.deleteByStationIdAndForecastTrueAndStartBetween(
+                                station.getId(), rangeStart, rangeEnd);
+                        tideRepository.saveAll(tides);
+                    });
                 }
             } catch (Exception e) {
-                System.err.println("No se pudieron obtener pronósticos para la estación: " + station.getId());
+                log.error("No se pudieron obtener pronósticos para la estación {}", station.getId(), e);
             }
         }
     }

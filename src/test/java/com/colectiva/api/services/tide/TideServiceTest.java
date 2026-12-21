@@ -11,6 +11,8 @@ import com.colectiva.api.repositories.tide.StationsToSyncRepository;
 import com.colectiva.api.repositories.tide.TideRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionStatus;
 import org.springframework.web.client.RestClient;
 
 import java.util.ArrayList;
@@ -24,8 +26,9 @@ class TideServiceTest {
     private final TideRepository tides = mock(TideRepository.class);
     private final StationsToSyncRepository syncs = mock(StationsToSyncRepository.class);
     private final RestClient client = mock(RestClient.class, RETURNS_DEEP_STUBS);
+    private final PlatformTransactionManager transactionManager = mock(PlatformTransactionManager.class);
     private final TideService service = new TideService(mock(NetworkSourceRepository.class),
-            mock(NetworkStationRepository.class), tides, syncs);
+            mock(NetworkStationRepository.class), tides, syncs, transactionManager);
 
     TideServiceTest() {
         ReflectionTestUtils.setField(service, "restClient", client);
@@ -86,6 +89,26 @@ class TideServiceTest {
             List<Tide> saved = toList(values);
             return saved.size() == 1 && saved.getFirst().getStation() == second;
         }));
+    }
+
+    @Test
+    void forecastDeleteAndSaveRunInOneTransactionThatRollsBackOnFailure() {
+        NetworkStation station = station(42L);
+        when(syncs.findBySyncTrue()).thenReturn(List.of(sync(station)));
+        when(client.get().uri(anyString()).retrieve().body(InaTideResponse.class)).thenReturn(
+                new InaTideResponse(List.of(tide(10L, "2026-11-06T08:00:00", 1.5))));
+        TransactionStatus status = mock(TransactionStatus.class);
+        when(transactionManager.getTransaction(any())).thenReturn(status);
+        when(tides.saveAll(anyIterable())).thenThrow(new IllegalStateException("simulated failure"));
+
+        assertDoesNotThrow(service::fetchForecastTide);
+
+        var order = inOrder(transactionManager, tides);
+        order.verify(transactionManager).getTransaction(any());
+        order.verify(tides).deleteByStationIdAndForecastTrueAndStartBetween(eq(42L), any(), any());
+        order.verify(tides).saveAll(anyIterable());
+        order.verify(transactionManager).rollback(status);
+        verify(transactionManager, never()).commit(any());
     }
 
     private List<Tide> toList(Iterable<Tide> values) {

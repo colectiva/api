@@ -57,8 +57,6 @@ public class BranchService {
         List<Branch> branches = branchRepository.findByDay(day);
         List<BranchExpectedRouteDto> result = new ArrayList<>();
 
-        System.out.println("DAY: " + day);
-        System.out.println("BRANCHES ENCONTRADOS: " + branches.size());
         for (Branch branch : branches) {
 
             var e = evaluateExpectedRoute(branch, targetDate);
