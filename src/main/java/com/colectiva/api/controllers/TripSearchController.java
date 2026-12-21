@@ -10,6 +10,7 @@ import com.colectiva.api.models.dto.CombinedTripDto;
 import com.colectiva.api.models.projections.DailyOperationBasicProjection;
 import com.colectiva.api.repositories.ScheduleRepository;
 import com.colectiva.api.services.BranchService;
+import com.colectiva.api.services.TripRouteSelection;
 import lombok.RequiredArgsConstructor;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
@@ -46,15 +47,7 @@ public class TripSearchController {
         } catch (DateTimeParseException e) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid time", e);
         }
-        String weekday = switch (date.getDayOfWeek()) {
-            case MONDAY -> "L";
-            case TUESDAY -> "M";
-            case WEDNESDAY -> "X";
-            case THURSDAY -> "J";
-            case FRIDAY -> "V";
-            case SATURDAY -> "S";
-            case SUNDAY -> "D";
-        };
+        String weekday = TripRouteSelection.weekdayCode(date);
         // 1. Obtener todos los cruces posibles (tu lógica original, sin proyectar aún)
         List<TripCandidate> rawTrips = getRawTrips(origin, destination, parsedTime, weekday);
         if (rawTrips.isEmpty()) return Collections.emptyList();
@@ -70,12 +63,12 @@ public class TripSearchController {
             Branch branch = branchTrips.getFirst().start().getRoute().getBranch();
             BranchExpectedRouteDto expectedRouteDto = branchService.evaluateExpectedRoute(branch, date);
 
-            if (expectedRouteDto.getExpectedRoute() == null) continue;
-
-            Long expectedRouteId = expectedRouteDto.getExpectedRoute().getId();
+            // Mismas reglas que /api/combined-trips: sin cancelados y con el recorrido forzado si lo hay.
+            Long selectedRouteId = TripRouteSelection.selectedRouteId(expectedRouteDto);
+            if (selectedRouteId == null) continue;
 
             Optional<TripCandidate> validTrip = branchTrips.stream()
-                    .filter(t -> t.start().getRoute().getId().equals(expectedRouteId))
+                    .filter(t -> t.start().getRoute().getId().equals(selectedRouteId))
                     .findFirst();
 
             if (validTrip.isPresent()) {
@@ -119,7 +112,7 @@ public class TripSearchController {
                         branch.getDepartureTime(),
                         branch.getAvailability(),
                         companyInfo),
-                evaluation.getStatus(),
+                TripRouteSelection.statusFor(route.getId(), evaluation),
                 operationInfo);
 
         return new CombinedTripDto(

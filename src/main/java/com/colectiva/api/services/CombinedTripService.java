@@ -54,15 +54,7 @@ public class CombinedTripService {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Origin or destination dock not found");
         }
 
-        String weekday = switch (date.getDayOfWeek()) {
-            case MONDAY -> "L";
-            case TUESDAY -> "M";
-            case WEDNESDAY -> "X";
-            case THURSDAY -> "J";
-            case FRIDAY -> "V";
-            case SATURDAY -> "S";
-            case SUNDAY -> "D";
-        };
+        String weekday = TripRouteSelection.weekdayCode(date);
         List<Schedule> schedules = scheduleRepository.findForTripPlanning(time, weekday);
         Map<Long, BranchExpectedRouteDto> evaluations = new HashMap<>();
         Map<Long, List<Schedule>> byRoute = new HashMap<>();
@@ -202,14 +194,7 @@ public class CombinedTripService {
     }
 
     private boolean isSelectedRoute(Schedule schedule, BranchExpectedRouteDto evaluation) {
-        if (evaluation.getOperation() != null
-                && evaluation.getOperation().getForcedStatus() == OperationStatus.CANCELLED) {
-            return false;
-        }
-        RouteNoBranchProjection selected = evaluation.getOperation() != null
-                && evaluation.getOperation().getForcedRoute() != null
-                ? evaluation.getOperation().getForcedRoute() : evaluation.getExpectedRoute();
-        return selected != null && selected.getId().equals(schedule.getRoute().getId());
+        return TripRouteSelection.isSelectedRoute(schedule.getRoute().getId(), evaluation);
     }
 
     private boolean isTransferDock(DockType type) {
@@ -223,9 +208,7 @@ public class CombinedTripService {
             Leg leg = path.legs().get(i);
             Branch branch = leg.start().getRoute().getBranch();
             BranchExpectedRouteDto evaluation = evaluations.get(branch.getId());
-            RouteStatus status = evaluation.getExpectedRoute() != null
-                    && evaluation.getExpectedRoute().getId().equals(leg.start().getRoute().getId())
-                    ? evaluation.getStatus() : RouteStatus.UNKNOWN;
+            RouteStatus status = TripRouteSelection.statusFor(leg.start().getRoute().getId(), evaluation);
             if (i < path.legs().size() - 1 && evaluation.getOperation() != null
                     && evaluation.getOperation().getForcedStatus() == OperationStatus.DELAYED) {
                 uncertain = true;
