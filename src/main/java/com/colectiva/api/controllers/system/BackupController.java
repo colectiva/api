@@ -2,6 +2,7 @@ package com.colectiva.api.controllers.system;
 
 import com.colectiva.api.services.system.BackupService;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.Resource;
 import org.springframework.core.io.UrlResource;
 import org.springframework.http.HttpHeaders;
@@ -13,7 +14,6 @@ import org.springframework.web.bind.annotation.*;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.Paths;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
@@ -25,11 +25,12 @@ import java.util.stream.Stream;
 public class BackupController {
 
     private final BackupService backupService;
-    private final Path backupStorage = Paths.get("/var/backups/app/");
+    private final Path backupStorage;
 
     @Autowired
-    public BackupController(BackupService backupService) {
+    public BackupController(BackupService backupService, @Value("${BACKUP_DIR}") String backupDir) {
         this.backupService = backupService;
+        this.backupStorage = Path.of(backupDir);
     }
 
     @PostMapping("/export")
@@ -42,6 +43,9 @@ public class BackupController {
     @GetMapping
     @PreAuthorize("hasAuthority('Backup.Manage')")
     public ResponseEntity<List<BackupInfo>> listBackups() throws IOException {
+        if (!Files.isDirectory(backupStorage)) {
+            return ResponseEntity.ok(List.of());
+        }
         try (Stream<Path> stream = Files.list(backupStorage)) {
             List<BackupInfo> files = stream
                     .filter(file -> !Files.isDirectory(file))

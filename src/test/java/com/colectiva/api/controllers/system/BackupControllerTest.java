@@ -5,7 +5,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.http.HttpStatus;
-import org.springframework.test.util.ReflectionTestUtils;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -22,8 +21,7 @@ class BackupControllerTest {
         Path root = Files.createDirectory(temp.resolve("backups"));
         Files.writeString(root.resolve("backup.dump"), "backup");
         Files.writeString(temp.resolve("outside.dump"), "outside");
-        BackupController controller = new BackupController(mock(BackupService.class));
-        ReflectionTestUtils.setField(controller, "backupStorage", root);
+        BackupController controller = new BackupController(mock(BackupService.class), root.toString());
 
         assertEquals(HttpStatus.OK, controller.downloadBackup("backup.dump").getStatusCode());
         assertEquals(HttpStatus.NOT_FOUND, controller.downloadBackup("missing.dump").getStatusCode());
@@ -35,7 +33,7 @@ class BackupControllerTest {
     @Test
     void triggeringBackupDelegatesToService() {
         BackupService service = mock(BackupService.class);
-        assertEquals(HttpStatus.ACCEPTED, new BackupController(service).triggerBackup().getStatusCode());
+        assertEquals(HttpStatus.ACCEPTED, new BackupController(service, temp.toString()).triggerBackup().getStatusCode());
         verify(service).generateBackup();
     }
 
@@ -48,8 +46,13 @@ class BackupControllerTest {
         } catch (UnsupportedOperationException | java.io.IOException | SecurityException e) {
             Assumptions.abort("Symbolic links unavailable: " + e.getMessage());
         }
-        BackupController controller = new BackupController(mock(BackupService.class));
-        ReflectionTestUtils.setField(controller, "backupStorage", root);
+        BackupController controller = new BackupController(mock(BackupService.class), root.toString());
         assertEquals(HttpStatus.NOT_FOUND, controller.downloadBackup("link.dump").getStatusCode());
+    }
+
+    @Test
+    void missingBackupDirectoryListsNothing() throws Exception {
+        BackupController controller = new BackupController(mock(BackupService.class), temp.resolve("none").toString());
+        assertEquals(java.util.List.of(), controller.listBackups().getBody());
     }
 }
