@@ -3,6 +3,10 @@ package com.colectiva.api.integration;
 import com.colectiva.api.models.geo.foundations.nodes.Point;
 import com.colectiva.api.models.Dock;
 import com.colectiva.api.models.DockSynonym;
+import com.colectiva.api.models.Branch;
+import com.colectiva.api.models.Company;
+import com.colectiva.api.models.Route;
+import com.colectiva.api.models.RouteCondition;
 import com.colectiva.api.models.geo.maps.Via;
 import com.colectiva.api.models.geo.maps.ViaCategory;
 import com.colectiva.api.models.tide.NetworkStation;
@@ -46,6 +50,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 
 import javax.sql.DataSource;
 import java.sql.Timestamp;
+import java.time.LocalTime;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -121,6 +126,54 @@ class IsolatedDatabaseIntegrationTest {
         point.setLongitude(-58.0);
         Point saved = points.save(point);
         assertTrue(points.findById(saved.getId()).isPresent());
+    }
+
+    @Test
+    void branchPageSerializesNestedDataAfterTransactionEnds() throws Exception {
+        Long branchId = new TransactionTemplate(postgresTransactions).execute(status -> {
+            Via via = new Via();
+            via.setName("Branch page test");
+            entityManager.persist(via);
+            Dock dock = dock("Branch page dock", -34.0, via);
+            entityManager.persist(dock);
+            Company company = new Company();
+            company.setName("Branch page company");
+            entityManager.persist(company);
+            Branch branch = new Branch();
+            branch.setName("Branch page");
+            branch.setAvailability("L");
+            branch.setDepartureTime(LocalTime.of(10, 0));
+            branch.setDepartureDock(dock);
+            branch.setCompany(company);
+            entityManager.persist(branch);
+            Route route = new Route();
+            route.setName("Branch page route");
+            route.setDescription("Description");
+            route.setOriginal(true);
+            route.setBranch(branch);
+            entityManager.persist(route);
+            NetworkStation station = new NetworkStation();
+            station.setId(90003L);
+            station.setName("Branch page station");
+            entityManager.persist(station);
+            RouteCondition condition = new RouteCondition();
+            condition.setRoute(route);
+            condition.setStation(station);
+            condition.setMinLevel(1.5);
+            condition.setMaxLevel(3.0);
+            entityManager.persist(condition);
+            entityManager.flush();
+            return branch.getId();
+        });
+
+        MockMvc mvc = MockMvcBuilders.webAppContextSetup(webContext).apply(springSecurity()).build();
+        mvc.perform(get("/branches/page").param("page", "0").param("size", "1").param("sort", "id,desc"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[0].id").value(branchId))
+                .andExpect(jsonPath("$.content[0].routes[0].name").value("Branch page route"))
+                .andExpect(jsonPath("$.content[0].routes[0].conditions[0].station.id").value(90003))
+                .andExpect(jsonPath("$.content[0].routes[0].conditions[0].station.name").value("Branch page station"))
+                .andExpect(jsonPath("$.content[0].routes[0].conditions[0].minLevel").value(1.5));
     }
 
     @Test

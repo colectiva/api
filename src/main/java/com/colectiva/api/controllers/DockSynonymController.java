@@ -11,7 +11,6 @@ import java.util.List;
 
 @RepositoryRestController
 @ResponseBody
-@RequestMapping("/docks/{dockId}/synonyms")
 public class DockSynonymController {
     private final DockSynonymService synonyms;
 
@@ -19,19 +18,19 @@ public class DockSynonymController {
         this.synonyms = synonyms;
     }
 
-    @GetMapping
+    @GetMapping("/docks/{dockId}/synonyms")
     public List<DockSynonymDto> list(@PathVariable Long dockId) {
         return synonyms.list(dockId);
     }
 
-    @PostMapping
+    @PostMapping("/docks/{dockId}/synonyms")
     @ResponseStatus(HttpStatus.CREATED)
     @PreAuthorize("hasAuthority('Dock.Manage')")
     public DockSynonymDto add(@PathVariable Long dockId, @RequestBody SynonymRequest request) {
         return synonyms.add(dockId, request.synonym());
     }
 
-    @DeleteMapping("/{synonymId}")
+    @DeleteMapping("/docks/{dockId}/synonyms/{synonymId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @PreAuthorize("hasAuthority('Dock.Manage')")
     public void delete(@PathVariable Long dockId, @PathVariable Long synonymId) {

@@ -3,8 +3,8 @@ package com.colectiva.api.controllers;
 import com.colectiva.api.models.Branch;
 import com.colectiva.api.models.dto.BranchExpectedRouteDto;
 import com.colectiva.api.models.dto.BranchRequestFromDockDto;
+import com.colectiva.api.models.dto.BranchRoutesDto;
 import com.colectiva.api.models.exceptions.ResourceNotFoundException;
-import com.colectiva.api.models.projections.BranchRoutesProjection;
 import com.colectiva.api.repositories.BranchRepository;
 import com.colectiva.api.repositories.CompanyRepository;
 import com.colectiva.api.repositories.DockRepository;
@@ -12,8 +12,6 @@ import com.colectiva.api.services.BranchService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
-import org.springframework.data.projection.ProjectionFactory;
-import org.springframework.data.projection.SpelAwareProxyProjectionFactory;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -29,7 +27,6 @@ public class BranchController {
     private final BranchRepository branchRepository;
     private final DockRepository dockRepository;
     private final CompanyRepository companyRepository;
-    private final ProjectionFactory projectionFactory = new SpelAwareProxyProjectionFactory();
     @Autowired
     public BranchController(BranchRepository branchRepository, DockRepository dockRepository, CompanyRepository companyRepository) {
         this.branchRepository = branchRepository;
@@ -70,9 +67,8 @@ public class BranchController {
 
     @GetMapping("/page")
     @Transactional(readOnly = true)
-    public ResponseEntity<Page<BranchRoutesProjection>> getPaginatedBranches(Pageable pageable) {
-        Page<BranchRoutesProjection> branches = branchRepository.findAll(pageable)
-                .map(branch -> projectionFactory.createProjection(BranchRoutesProjection.class, branch));
+    public ResponseEntity<Page<BranchRoutesDto>> getPaginatedBranches(Pageable pageable) {
+        Page<BranchRoutesDto> branches = branchRepository.findAll(pageable).map(BranchRoutesDto::from);
         return ResponseEntity.ok(branches);
     }
 
