@@ -44,7 +44,7 @@ public class ViaMainController {
     }
 
     @PostMapping
-    @PreAuthorize("hasAnyAuthority('Via.create', 'Map.editor')")
+    @PreAuthorize("hasAnyAuthority('Via.create', 'Map.Editor')")
     public ResponseEntity<Via> create(@RequestBody ViaCreationRequest request) {
         var via = viaService.create(request);
         return ResponseEntity
@@ -53,20 +53,20 @@ public class ViaMainController {
     }
 
     @PutMapping("/{id}")
-    @PreAuthorize("hasAnyAuthority('Via.edit', 'Map.editor')")
+    @PreAuthorize("hasAnyAuthority('Via.edit', 'Map.Editor')")
     public ResponseEntity<Via> edit(@PathVariable long id, @RequestBody ViaCreationRequest request) {
         return ResponseEntity.ok(viaService.edit(id, request));
     }
 
     @DeleteMapping("/{id}")
-    @PreAuthorize("hasAnyAuthority('Via.remove', 'Map.editor')")
+    @PreAuthorize("hasAnyAuthority('Via.remove', 'Map.Editor')")
     public ResponseEntity<?> remove(@PathVariable long id) {
         viaService.remove(id);
         return ResponseEntity.status(200).build();
     }
 
     @PostMapping("/{id}")
-    @PreAuthorize("hasAnyAuthority('Via.restore', 'Map.editor')")
+    @PreAuthorize("hasAnyAuthority('Via.restore', 'Map.Editor')")
     public ResponseEntity<Via> restore(@PathVariable long id) {
         return ResponseEntity.ok(viaService.restore(id));
     }

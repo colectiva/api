@@ -44,7 +44,17 @@ public class ViaServiceImpl implements ViaService {
 
     @Override
     public Page<Via> search(String q, Pageable pageable) {
-        return viaRepository.search(q, pageable);
+        return viaRepository.search(likePattern(q), pageable);
+    }
+
+    /** Patrón LIKE "%q%" en minúsculas con %, _ y ! escapados (escape: !). q vacío: "%". */
+    public static String likePattern(String q) {
+        if (q == null || q.isBlank()) return "%";
+        String escaped = q.trim().toLowerCase()
+                .replace("!", "!!")
+                .replace("%", "!%")
+                .replace("_", "!_");
+        return "%" + escaped + "%";
     }
 
     @Override

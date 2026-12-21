@@ -13,17 +13,22 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDate;
+import java.util.regex.Pattern;
 import java.util.List;
 
 @RestController
 @RequestMapping("/branches")
 public class BranchController {
+    private static final Pattern VALID_DAYS = Pattern.compile("[LMXJVSDF]");
+
     private final BranchRepository branchRepository;
     private final DockRepository dockRepository;
     private final CompanyRepository companyRepository;
@@ -58,6 +63,7 @@ public class BranchController {
     }
 
     @PutMapping("/i/{id}")
+    @PreAuthorize("hasAuthority('Branch.Manage')")
     public ResponseEntity<Branch> edit(@PathVariable long id, @RequestBody BranchRequestFromDockDto dto) {
         return ResponseEntity.ok(saveBranch(id, dto));
     }
@@ -77,7 +83,12 @@ public class BranchController {
             @RequestParam String day,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate targetDate) {
 
-        List<BranchExpectedRouteDto> response = branchService.getBranchesWithExpectedRoute(day, targetDate);
+        String normalizedDay = day == null ? "" : day.trim().toUpperCase();
+        if (!VALID_DAYS.matcher(normalizedDay).matches()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "day debe ser una sola letra: L, M, X, J, V, S, D o F");
+        }
+        List<BranchExpectedRouteDto> response = branchService.getBranchesWithExpectedRoute(normalizedDay, targetDate);
         return ResponseEntity.ok(response);
     }
 

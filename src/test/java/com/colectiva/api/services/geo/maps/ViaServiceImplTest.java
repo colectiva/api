@@ -51,4 +51,15 @@ class ViaServiceImplTest {
         assertThrows(ResourceNotFoundException.class, () -> service.remove(1L));
         verify(repository, never()).save(any());
     }
+
+    @Test
+    void searchUsesCaseInsensitiveContainsPatternWithEscapedWildcards() {
+        var pageable = org.springframework.data.domain.PageRequest.of(0, 10);
+        service.search("Río", pageable);
+        verify(repository).search("%río%", pageable);
+        service.search("", pageable);
+        service.search(null, pageable);
+        verify(repository, times(2)).search("%", pageable);
+        assertEquals("%50!%!_a!!b%", ViaServiceImpl.likePattern(" 50%_A!b "));
+    }
 }

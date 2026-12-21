@@ -8,7 +8,8 @@ import java.time.LocalTime;
 
 @Entity
 @Data
-@Table(name = "daily_operation")
+@Table(name = "daily_operation",
+        uniqueConstraints = @UniqueConstraint(columnNames = {"branch_id", "operation_date"}))
 public class DailyOperation {
 
     @Id

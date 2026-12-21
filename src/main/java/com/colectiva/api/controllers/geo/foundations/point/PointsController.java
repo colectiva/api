@@ -165,13 +165,13 @@ public class PointsController {
     }
 
     @PutMapping("/i/{id}")
-    @PreAuthorize("hasAnyAuthority('Point.edit', 'Map.editor')")
+    @PreAuthorize("hasAnyAuthority('Point.edit', 'Map.Editor')")
     public ResponseEntity<Point> edit(@PathVariable Long id, @RequestBody PointCreationRequest request) {
         return ResponseEntity.ok(pointService.edit(id, request));
     }
 
     @DeleteMapping("/i/{id}")
-    @PreAuthorize("hasAnyAuthority('Point.delete', 'Map.editor')")
+    @PreAuthorize("hasAnyAuthority('Point.delete', 'Map.Editor')")
     public ResponseEntity<?> delete(@PathVariable Long id) {
         pointService.permanentlyDelete(id);
         return ResponseEntity.ok().build();

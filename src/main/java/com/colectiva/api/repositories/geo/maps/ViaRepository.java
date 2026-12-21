@@ -11,7 +11,11 @@ import org.springframework.stereotype.Repository;
 @Repository
 public interface ViaRepository extends JpaRepository<Via, Long> {
 
-    @Query("SELECT v FROM Via v WHERE v.name LIKE :q AND v.deletedAt IS NULL")
+    /**
+     * Vías no borradas cuyo nombre en minúsculas coincide con el patrón LIKE q (escape: !).
+     * "%" devuelve todas. ViaServiceImpl arma el patrón "%texto%" a partir de la búsqueda.
+     */
+    @Query("SELECT v FROM Via v WHERE v.deletedAt IS NULL AND (:q = '%' OR LOWER(v.name) LIKE :q ESCAPE '!')")
     Page<Via> search(@Param("q") String q, Pageable pageable);
 
 }

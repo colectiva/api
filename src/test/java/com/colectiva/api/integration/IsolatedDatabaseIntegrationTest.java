@@ -461,6 +461,29 @@ class IsolatedDatabaseIntegrationTest {
         mvc.perform(get("/api/roles")).andExpect(status().isNotFound());
     }
 
+    @Test
+    void viaSearchIsCaseInsensitiveContainsAndEmptyQueryListsAll() throws Exception {
+        new TransactionTemplate(postgresTransactions).executeWithoutResult(status -> {
+            Via first = new Via();
+            first.setName("Arroyo Search_Test Uno");
+            entityManager.persist(first);
+            Via second = new Via();
+            second.setName("Canal 100% SearchTest");
+            entityManager.persist(second);
+        });
+        MockMvc mvc = MockMvcBuilders.webAppContextSetup(webContext).apply(springSecurity()).build();
+        mvc.perform(get("/vias").param("q", "search_test").param("size", "50"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content.length()").value(1))
+                .andExpect(jsonPath("$.content[0].name").value("Arroyo Search_Test Uno"));
+        mvc.perform(get("/vias").param("q", "100%").param("size", "50"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content.length()").value(1));
+        mvc.perform(get("/vias").param("size", "200"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(org.hamcrest.Matchers.greaterThanOrEqualTo(2)));
+    }
+
     private Dock dock(String name, double latitude, Via via) {
         Dock dock = new Dock();
         dock.setName(name);

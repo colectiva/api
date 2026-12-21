@@ -132,4 +132,22 @@ class BranchControllerTest {
                 .andExpect(jsonPath("$.content[0].routes[0].conditions[0].minLevel").value(1.5))
                 .andExpect(jsonPath("$.content[1].routes").isEmpty());
     }
+
+    @Test
+    void departuresRejectsInvalidDayAndNormalizesValidOne() throws Exception {
+        com.colectiva.api.services.BranchService service = mock(com.colectiva.api.services.BranchService.class);
+        org.springframework.test.util.ReflectionTestUtils.setField(controller, "branchService", service);
+        when(service.getBranchesWithExpectedRoute(any(), any())).thenReturn(List.of());
+        MockMvc mvc = MockMvcBuilders.standaloneSetup(controller).build();
+
+        for (String day : List.of("", "LM", "A", "%", "L%")) {
+            mvc.perform(get("/branches/departures").param("day", day).param("targetDate", "2026-11-06"))
+                    .andExpect(status().isBadRequest());
+        }
+        verifyNoInteractions(service);
+
+        mvc.perform(get("/branches/departures").param("day", "v").param("targetDate", "2026-11-06"))
+                .andExpect(status().isOk());
+        verify(service).getBranchesWithExpectedRoute("V", java.time.LocalDate.of(2026, 11, 6));
+    }
 }
